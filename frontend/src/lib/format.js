@@ -6,8 +6,12 @@ export function daysAgo(dateStr) {
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
   if (days < 7) return `${days} days ago`;
-  if (days < 30) return `${Math.floor(days / 7)} weeks ago`;
-  return `${Math.floor(days / 30)} months ago`;
+  if (days < 30) {
+    const w = Math.floor(days / 7);
+    return `${w} week${w === 1 ? "" : "s"} ago`;
+  }
+  const m = Math.floor(days / 30);
+  return `${m} month${m === 1 ? "" : "s"} ago`;
 }
 
 export function ageInDays(dateStr) {

@@ -13,7 +13,7 @@ import StockCheck from "./pages/StockCheck";
 import {
   LayoutDashboard, ScanLine, ClipboardCheck, PlusCircle, Archive, ShoppingCart,
 } from "lucide-react";
-import { NavLink, Routes, useLocation } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 const NAV = [
   { to: "/", label: "Home", icon: LayoutDashboard },
