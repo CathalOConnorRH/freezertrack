@@ -8,35 +8,23 @@ import {
   purgeBarcodeCache,
   purgeShopping,
 } from "../api/client";
-import { RefreshCw, Trash2, AlertTriangle } from "lucide-react";
-
-function ConfirmModal({ title, message, onConfirm, onCancel }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 max-w-md w-full mx-4 shadow-xl">
-        <div className="flex items-center gap-3 mb-3">
-          <AlertTriangle size={20} className="text-red-500 shrink-0" />
-          <h3 className="text-lg font-semibold text-[var(--text)]">{title}</h3>
-        </div>
-        <p className="text-sm text-[var(--text-secondary)] mb-6">{message}</p>
-        <div className="flex justify-end gap-3">
-          <button
-            onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-[var(--bg)] border border-[var(--border)] hover:bg-[var(--border)]"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 text-white hover:bg-red-700"
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
+import {
+  RefreshCw,
+  Trash2,
+  AlertTriangle,
+  ChevronRight,
+  ChevronDown,
+  Package,
+  Archive,
+} from "lucide-react";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import Badge from "../components/ui/Badge";
+import EmptyState from "../components/ui/EmptyState";
+import PageHeader from "../components/ui/PageHeader";
+import TabButton from "../components/TabButton";
+import Modal from "../components/Modal";
+import { CardListSkeleton } from "../components/ui/Skeleton";
 
 const DANGER_ACTIONS = [
   {
@@ -77,6 +65,22 @@ const DANGER_ACTIONS = [
   },
 ];
 
+const COLS = [
+  "id",
+  "name",
+  "brand",
+  "category",
+  "barcode",
+  "frozen_date",
+  "quantity",
+  "shelf_life_days",
+  "freezer_id",
+  "notes",
+  "removed_at",
+  "qr_code_id",
+  "created_at",
+];
+
 export default function Debug() {
   const [active, setActive] = useState([]);
   const [history, setHistory] = useState([]);
@@ -84,6 +88,7 @@ export default function Debug() {
   const [tab, setTab] = useState("active");
   const [confirm, setConfirm] = useState(null);
   const [busyAction, setBusyAction] = useState(null);
+  const [expandedId, setExpandedId] = useState(null);
 
   const fetchData = useCallback(() => {
     setLoading(true);
@@ -131,167 +136,227 @@ export default function Debug() {
   };
 
   const items = tab === "active" ? active : history;
-
-  const COLS = [
-    "id",
-    "name",
-    "brand",
-    "category",
-    "barcode",
-    "frozen_date",
-    "quantity",
-    "shelf_life_days",
-    "freezer_id",
-    "notes",
-    "removed_at",
-    "qr_code_id",
-    "created_at",
-  ];
+  const toggleRow = (id) => setExpandedId((cur) => (cur === id ? null : id));
 
   return (
     <div className="max-w-full mx-auto">
       {confirm && (
-        <ConfirmModal
+        <Modal
+          open
+          onClose={() => setConfirm(null)}
           title={confirm.title}
-          message={confirm.message}
-          onConfirm={confirm.onConfirm}
-          onCancel={() => setConfirm(null)}
-        />
+        >
+          <div className="flex items-start gap-3 mb-6">
+            <AlertTriangle size={20} className="text-danger shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm text-muted">{confirm.message}</p>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setConfirm(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirm.onConfirm}>
+              Delete
+            </Button>
+          </div>
+        </Modal>
       )}
 
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl sm:text-2xl font-bold">Debug — Raw DB Rows</h2>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 px-3 py-2 bg-[var(--bg)] border border-[var(--border)] rounded-lg text-sm font-medium hover:bg-[var(--border)] disabled:opacity-50"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
+      <PageHeader
+        title="Debug — Raw DB Rows"
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchData}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} aria-hidden="true" />
+            Refresh
+          </Button>
+        }
+      />
+
+      {/* Status cards */}
+      <div className="grid grid-cols-2 gap-3 mb-4 sm:mb-6">
+        <Card className="p-4 flex items-center gap-3">
+          <div className="grid place-items-center w-10 h-10 rounded-xl bg-brand-soft text-brand shrink-0">
+            <Package size={18} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted">Active items</p>
+            <p className="text-lg font-bold text-ink leading-tight">{active.length}</p>
+          </div>
+        </Card>
+        <Card className="p-4 flex items-center gap-3">
+          <div className="grid place-items-center w-10 h-10 rounded-xl bg-surface-2 text-muted shrink-0">
+            <Archive size={18} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-muted">History rows</p>
+            <p className="text-lg font-bold text-ink leading-tight">{history.length}</p>
+          </div>
+        </Card>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-4">
-        <button
+      <div className="flex gap-2 rounded-xl bg-surface-2 p-1 mb-4">
+        <TabButton
+          active={tab === "active"}
           onClick={() => setTab("active")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tab === "active"
-              ? "bg-[var(--ice-blue)] text-white"
-              : "bg-[var(--bg)] text-[var(--text-secondary)]"
-          }`}
-        >
-          Active ({active.length})
-        </button>
-        <button
+          label={`Active (${active.length})`}
+        />
+        <TabButton
+          active={tab === "history"}
           onClick={() => setTab("history")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tab === "history"
-              ? "bg-[var(--ice-blue)] text-white"
-              : "bg-[var(--bg)] text-[var(--text-secondary)]"
-          }`}
-        >
-          History ({history.length})
-        </button>
+          label={`History (${history.length})`}
+        />
       </div>
 
       {/* Table */}
       {loading ? (
-        <p className="text-[var(--text-secondary)] text-center py-8">
-          Loading...
-        </p>
+        <CardListSkeleton count={6} />
       ) : items.length === 0 ? (
-        <p className="text-[var(--text-secondary)] text-center py-8">
-          No items.
-        </p>
+        <Card>
+          <EmptyState
+            icon={tab === "active" ? Package : Archive}
+            title="No items."
+          />
+        </Card>
       ) : (
-        <div className="overflow-x-auto border border-[var(--border)] rounded-lg">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="bg-[var(--bg)]">
-                <th className="px-2 py-2 text-left font-semibold text-[var(--text-secondary)] whitespace-nowrap border-b border-[var(--border)]" />
-                {COLS.map((col) => (
-                  <th
-                    key={col}
-                    className="px-3 py-2 text-left font-semibold text-[var(--text-secondary)] whitespace-nowrap border-b border-[var(--border)]"
-                  >
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="border-b border-[var(--border)] hover:bg-[var(--bg)] group"
-                >
-                  <td className="px-2 py-2 whitespace-nowrap">
-                    <button
-                      onClick={() => handleDeleteRow(item)}
-                      className="p-1 rounded text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 hover:text-red-500 hover:bg-red-500/10 transition-all"
-                      title="Delete permanently"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </td>
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-surface-2">
+                  <th className="px-2 py-2 text-left font-semibold text-muted whitespace-nowrap border-b border-line" />
                   {COLS.map((col) => (
-                    <td
+                    <th
                       key={col}
-                      className="px-3 py-2 whitespace-nowrap text-[var(--text)] max-w-[200px] truncate"
-                      title={String(item[col] ?? "")}
+                      className="px-3 py-2 text-left font-semibold text-muted whitespace-nowrap border-b border-line"
                     >
-                      {col === "id" || col === "qr_code_id" ? (
-                        (item[col] || "").slice(0, 8) + "..."
-                      ) : item[col] === null || item[col] === undefined ? (
-                        <span className="text-[var(--text-secondary)] italic">
-                          null
-                        </span>
-                      ) : (
-                        String(item[col])
-                      )}
-                    </td>
+                      {col}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <RowPair
+                    key={item.id}
+                    item={item}
+                    expanded={expandedId === item.id}
+                    onToggle={() => toggleRow(item.id)}
+                    onDelete={() => handleDeleteRow(item)}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       {/* Danger Zone */}
-      <div className="mt-10 border border-red-500/30 rounded-xl overflow-hidden">
-        <div className="px-5 py-3 bg-red-500/10 border-b border-red-500/30">
-          <h3 className="text-sm font-semibold text-red-500 flex items-center gap-2">
-            <AlertTriangle size={15} />
+      <Card className="mt-10 border-danger/40 overflow-hidden">
+        <div className="px-5 py-3 bg-danger-soft border-b border-danger/30">
+          <h3 className="text-sm font-semibold text-danger flex items-center gap-2">
+            <AlertTriangle size={15} aria-hidden="true" />
             Danger Zone
           </h3>
         </div>
-        <div className="divide-y divide-[var(--border)]">
+        <div className="divide-y divide-line">
           {DANGER_ACTIONS.map((da) => (
             <div
               key={da.key}
-              className="flex items-center justify-between px-5 py-4"
+              className="flex items-center justify-between gap-3 px-5 py-4"
             >
-              <div>
-                <p className="text-sm font-medium text-[var(--text)]">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">
                   {da.label}
                 </p>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className="text-xs text-muted">
                   {da.description}
                 </p>
               </div>
-              <button
+              <Button
+                variant="outlineDanger"
+                size="sm"
                 onClick={() => handleBulkAction(da)}
                 disabled={busyAction === da.key}
-                className="shrink-0 px-4 py-2 text-xs font-medium rounded-lg border border-red-500/40 text-red-500 hover:bg-red-500 hover:text-white disabled:opacity-50 transition-colors"
+                className="shrink-0"
               >
                 {busyAction === da.key ? "Working…" : da.label}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </div>
+  );
+}
+
+function RowPair({ item, expanded, onToggle, onDelete }) {
+  return (
+    <>
+      <tr
+        className={`border-b border-line hover:bg-surface-2/60 group transition-colors ${
+          expanded ? "bg-surface-2/60" : ""
+        }`}
+      >
+        <td className="px-2 py-2 whitespace-nowrap">
+          <div className="flex items-center gap-0.5">
+            <button
+              onClick={onToggle}
+              aria-expanded={expanded}
+              aria-label={expanded ? "Collapse JSON detail" : "Expand JSON detail"}
+              className="p-1 rounded-lg text-muted hover:text-ink hover:bg-surface-2 transition-all
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+            >
+              {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            </button>
+            <button
+              onClick={onDelete}
+              className="p-1 rounded-lg text-muted opacity-0 group-hover:opacity-100 hover:text-danger hover:bg-danger-soft transition-all
+                focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+              title="Delete permanently"
+              aria-label="Delete permanently"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        </td>
+        {COLS.map((col) => (
+          <td
+            key={col}
+            className="px-3 py-2 whitespace-nowrap text-ink max-w-[200px] truncate"
+            title={String(item[col] ?? "")}
+          >
+            {col === "id" || col === "qr_code_id" ? (
+              (item[col] || "").slice(0, 8) + "..."
+            ) : item[col] === null || item[col] === undefined ? (
+              <span className="text-muted italic">
+                null
+              </span>
+            ) : (
+              String(item[col])
+            )}
+          </td>
+        ))}
+      </tr>
+      {expanded && (
+        <tr className="border-b border-line">
+          <td colSpan={COLS.length + 1} className="px-3 pb-3">
+            <div className="rounded-xl bg-surface-2 border border-line p-3 sm:p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Badge tone="brand">JSON</Badge>
+                <span className="text-[11px] font-mono text-muted">{item.id}</span>
+              </div>
+              <pre className="font-mono text-xs text-ink overflow-x-auto whitespace-pre">
+                {JSON.stringify(item, null, 2)}
+              </pre>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
