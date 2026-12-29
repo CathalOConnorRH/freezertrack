@@ -16,25 +16,42 @@ vi.mock("axios", () => {
   };
 });
 
-describe("confirmStockCheck", () => {
+describe("stock-check client", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it("should call the correct endpoint with the provided barcodes", async () => {
-    const mockData = ["item1"];
-    const mockPost = vi.fn().mockResolvedValue({ data: mockData });
-    
-    // Access the mocked axios instance
-    const axiosInstance = axios.create();
-    axiosInstance.post = mockPost;
+  it("startStockCheck posts to /stock-check/start", async () => {
+    const api = axios.create();
+    api.post = vi.fn().mockResolvedValue({ data: { session_id: "s1", total_items: 3 } });
 
-    const barcodes = ["123", "456"];
-    const result = await client.confirmStockCheck(barcodes);
+    const result = await client.startStockCheck();
 
-    expect(mockPost).toHaveBeenCalledWith("/food/confirm_stock_check", {
-      barcodes,
+    expect(api.post).toHaveBeenCalledWith("/stock-check/start");
+    expect(result).toEqual({ session_id: "s1", total_items: 3 });
+  });
+
+  it("scanStockCheck posts barcodes to the session endpoint", async () => {
+    const api = axios.create();
+    api.post = vi.fn().mockResolvedValue({ data: { scanned: 2 } });
+
+    const result = await client.scanStockCheck("s1", ["123", "456"]);
+
+    expect(api.post).toHaveBeenCalledWith("/stock-check/s1/scan", {
+      barcodes: ["123", "456"],
     });
-    expect(result).toEqual(mockData);
+    expect(result).toEqual({ scanned: 2 });
+  });
+
+  it("removeMissingItems posts selected barcodes to the session endpoint", async () => {
+    const api = axios.create();
+    api.post = vi.fn().mockResolvedValue({ data: { removed: 2 } });
+
+    const result = await client.removeMissingItems("s1", ["123", "456"]);
+
+    expect(api.post).toHaveBeenCalledWith("/stock-check/s1/remove-missing", {
+      barcodes: ["123", "456"],
+    });
+    expect(result).toEqual({ removed: 2 });
   });
 });
