@@ -1,23 +1,82 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark *));
+
+/* ── Design tokens ───────────────────────────────────────────────────
+   Semantic colors flip with the .dark class (set by useTheme).
+   Legacy --var names are kept as aliases during migration.           */
 :root {
-  --ice-blue: #5dade2;
-  --navy: #1b2a4a;
-  --bg: #f9fafb;
-  --surface: #ffffff;
-  --text: #111827;
-  --text-secondary: #6b7280;
-  --border: #e5e7eb;
+  --c-bg: #f3f6fb;
+  --c-surface: #ffffff;
+  --c-surface-2: #eaf0f7;
+  --c-ink: #0f1b2d;
+  --c-muted: #5b6b80;
+  --c-line: #dfe6ef;
+  --c-brand: #2b8cd6;
+  --c-brand-strong: #1e6fb0;
+  --c-brand-soft: #dcedfb;
+  --c-nav: #16233c;
+  --c-ok: #15803d;
+  --c-ok-soft: #dcfce7;
+  --c-warn: #b45309;
+  --c-warn-soft: #fef3c7;
+  --c-danger: #dc2626;
+  --c-danger-soft: #fee2e2;
+  --c-ring: #7cbcf0;
+  color-scheme: light;
+
+  /* legacy aliases (kept while pages migrate) */
+  --ice-blue: var(--c-brand);
+  --navy: var(--c-nav);
+  --bg: var(--c-bg);
+  --surface: var(--c-surface);
+  --text: var(--c-ink);
+  --text-secondary: var(--c-muted);
+  --border: var(--c-line);
 }
 
 .dark {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --text: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --border: #334155;
-  --navy: #0f172a;
+  --c-bg: #0b1220;
+  --c-surface: #141e31;
+  --c-surface-2: #1c2942;
+  --c-ink: #eef3fa;
+  --c-muted: #93a5bc;
+  --c-line: #263650;
+  --c-brand: #5dade2;
+  --c-brand-strong: #82c4ec;
+  --c-brand-soft: #17334f;
+  --c-nav: #0b1220;
+  --c-ok: #4ade80;
+  --c-ok-soft: #10281c;
+  --c-warn: #fbbf24;
+  --c-warn-soft: #32250b;
+  --c-danger: #f87171;
+  --c-danger-soft: #3a1517;
+  --c-ring: #2b6a9e;
   color-scheme: dark;
+}
+
+/* Map semantic tokens to Tailwind utilities: bg-surface, text-muted,
+   border-line, bg-brand, text-ok, bg-danger-soft, … */
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-brand: var(--c-brand);
+  --color-brand-strong: var(--c-brand-strong);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-nav: var(--c-nav);
+  --color-ok: var(--c-ok);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -25,8 +84,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
-  background-color: var(--bg);
-  color: var(--text);
+  background-color: var(--c-bg);
+  color: var(--c-ink);
 }
 
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
@@ -39,24 +98,6 @@ input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   opacity: 1;
 }
-
-.dark input, .dark select, .dark textarea {
-  background-color: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.dark .bg-white { background-color: var(--surface); }
-.dark .bg-gray-50 { background-color: #1a2332; }
-.dark .bg-gray-100 { background-color: #263348; }
-.dark .border-gray-200 { border-color: var(--border); }
-.dark .border-gray-100 { border-color: #2d3a4f; }
-.dark .border-gray-300 { border-color: var(--border); }
-.dark .text-gray-900 { color: var(--text); }
-.dark .text-gray-700 { color: #cbd5e1; }
-.dark .text-gray-600 { color: #94a3b8; }
-.dark .text-gray-500 { color: #94a3b8; }
-.dark .text-gray-400 { color: #64748b; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
