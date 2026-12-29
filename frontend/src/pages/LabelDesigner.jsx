@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { getConfig, updateConfig, invalidateLabelCache } from "../api/client";
+import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
+import Button from "../components/ui/Button";
+import Badge from "../components/ui/Badge";
+import Skeleton from "../components/ui/Skeleton";
 import { Save, RotateCcw } from "lucide-react";
 
 const PRESETS = [
@@ -8,6 +13,14 @@ const PRESETS = [
   { name: "Wide (60x30mm)", width: 480, height: 240 },
   { name: "Square (40x40mm)", width: 320, height: 320 },
 ];
+
+const inputCls =
+  "w-full rounded-xl border border-line bg-surface px-3 h-10 text-sm text-ink " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
+
+const labelCls = "block text-xs font-semibold text-muted mb-1";
+
+const sectionHeadingCls = "text-sm font-semibold text-ink mb-3";
 
 export default function LabelDesigner() {
   const [form, setForm] = useState({
@@ -100,135 +113,152 @@ export default function LabelDesigner() {
     setSample((s) => ({ ...s, [key]: e.target.value }));
   };
 
-  const inputCls =
-    "w-full border border-[var(--border)] rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none bg-[var(--surface)] text-[var(--text)]";
-
   if (!loaded) {
-    return <div className="max-w-4xl mx-auto py-12 text-center text-[var(--text-secondary)]">Loading...</div>;
+    return (
+      <div className="max-w-4xl mx-auto">
+        <PageHeader title="Label Designer" />
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          <div className="space-y-4">
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-32 w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+          <Skeleton className="h-72 w-full" />
+        </div>
+      </div>
+    );
   }
 
   return (
     <div className="max-w-4xl mx-auto">
-      <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Label Designer</h2>
+      <PageHeader
+        title="Label Designer"
+        subtitle="Configure label size and fields, preview, then save and apply."
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-        {/* Controls */}
+        {/* Template editor */}
         <div className="space-y-4">
           {/* Presets */}
-          <section className="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4">
-            <h3 className="text-sm font-semibold mb-3">Size Presets</h3>
+          <Card as="section" className="p-4">
+            <h3 className={sectionHeadingCls}>Size Presets</h3>
             <div className="grid grid-cols-2 gap-2">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.name}
-                  onClick={() => applyPreset(p)}
-                  className={`py-2 px-3 rounded-lg text-xs font-medium transition-colors active:scale-[0.98] ${
-                    form.width === p.width && form.height === p.height
-                      ? "bg-[var(--ice-blue)] text-white"
-                      : "bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--border)]"
-                  }`}
-                >
-                  {p.name}
-                </button>
-              ))}
+              {PRESETS.map((p) => {
+                const active = form.width === p.width && form.height === p.height;
+                return (
+                  <button
+                    key={p.name}
+                    onClick={() => applyPreset(p)}
+                    aria-pressed={active}
+                    className={`py-2 px-3 rounded-xl text-xs font-semibold transition-colors active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)] ${
+                      active
+                        ? "bg-brand text-white shadow-sm"
+                        : "bg-surface-2 text-muted hover:text-ink hover:border-brand/50 border border-line"
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                );
+              })}
             </div>
-          </section>
+          </Card>
 
           {/* Dimensions & Font */}
-          <section className="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4">
-            <h3 className="text-sm font-semibold mb-3">Layout</h3>
+          <Card as="section" className="p-4">
+            <h3 className={sectionHeadingCls}>Layout</h3>
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs text-[var(--text-secondary)] mb-1">Width (px)</label>
-                <input type="number" value={form.width} onChange={setField("width")} min="200" max="800" className={inputCls} />
+                <label className={labelCls} htmlFor="label-width">Width (px)</label>
+                <input id="label-width" type="number" value={form.width} onChange={setField("width")} min="200" max="800" className={inputCls} />
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-secondary)] mb-1">Height (px)</label>
-                <input type="number" value={form.height} onChange={setField("height")} min="100" max="600" className={inputCls} />
+                <label className={labelCls} htmlFor="label-height">Height (px)</label>
+                <input id="label-height" type="number" value={form.height} onChange={setField("height")} min="100" max="600" className={inputCls} />
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-secondary)] mb-1">Font Size</label>
-                <input type="number" value={form.font_size} onChange={setField("font_size")} min="10" max="40" className={inputCls} />
+                <label className={labelCls} htmlFor="label-font-size">Font Size</label>
+                <input id="label-font-size" type="number" value={form.font_size} onChange={setField("font_size")} min="10" max="40" className={inputCls} />
               </div>
             </div>
-          </section>
+          </Card>
 
           {/* Show/Hide Fields */}
-          <section className="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4">
-            <h3 className="text-sm font-semibold mb-3">Visible Fields</h3>
+          <Card as="section" className="p-4">
+            <h3 className={sectionHeadingCls}>Visible Fields</h3>
             <div className="space-y-2.5">
               {[
                 { key: "show_brand", label: "Brand" },
                 { key: "show_notes", label: "Notes" },
                 { key: "show_category", label: "Category" },
               ].map(({ key, label }) => (
-                <label key={key} className="flex items-center gap-3 cursor-pointer">
+                <label
+                  key={key}
+                  className="flex items-center gap-3 cursor-pointer rounded-xl px-2 py-1.5 hover:bg-surface-2 transition-colors"
+                >
                   <input
                     type="checkbox"
                     checked={form[key]}
                     onChange={setField(key)}
-                    className="w-4 h-4 rounded text-[var(--ice-blue)]"
+                    className="w-4 h-4 rounded accent-[var(--c-brand)]"
                   />
-                  <span className="text-sm text-[var(--text)]">{label}</span>
+                  <span className="text-sm text-ink">{label}</span>
                 </label>
               ))}
             </div>
-          </section>
+          </Card>
 
           {/* Sample Data */}
-          <section className="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4">
-            <h3 className="text-sm font-semibold mb-3">Sample Data</h3>
+          <Card as="section" className="p-4">
+            <h3 className={sectionHeadingCls}>Sample Data</h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-[var(--text-secondary)] mb-1">Name</label>
-                <input type="text" value={sample.name} onChange={setSampleField("name")} className={inputCls} />
+                <label className={labelCls} htmlFor="sample-name">Name</label>
+                <input id="sample-name" type="text" value={sample.name} onChange={setSampleField("name")} className={inputCls} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Brand</label>
-                  <input type="text" value={sample.brand} onChange={setSampleField("brand")} className={inputCls} />
+                  <label className={labelCls} htmlFor="sample-brand">Brand</label>
+                  <input id="sample-brand" type="text" value={sample.brand} onChange={setSampleField("brand")} className={inputCls} />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Category</label>
-                  <input type="text" value={sample.category} onChange={setSampleField("category")} className={inputCls} />
+                  <label className={labelCls} htmlFor="sample-category">Category</label>
+                  <input id="sample-category" type="text" value={sample.category} onChange={setSampleField("category")} className={inputCls} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Quantity</label>
-                  <input type="number" value={sample.qty} onChange={setSampleField("qty")} min="1" className={inputCls} />
+                  <label className={labelCls} htmlFor="sample-qty">Quantity</label>
+                  <input id="sample-qty" type="number" value={sample.qty} onChange={setSampleField("qty")} min="1" className={inputCls} />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--text-secondary)] mb-1">Notes</label>
-                  <input type="text" value={sample.notes} onChange={setSampleField("notes")} className={inputCls} />
+                  <label className={labelCls} htmlFor="sample-notes">Notes</label>
+                  <input id="sample-notes" type="text" value={sample.notes} onChange={setSampleField("notes")} className={inputCls} />
                 </div>
               </div>
             </div>
-          </section>
+          </Card>
 
           {/* Actions */}
           <div className="flex gap-3">
-            <button
-              onClick={refreshPreview}
-              className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--bg)] text-[var(--text)] rounded-lg font-medium hover:bg-[var(--border)] active:scale-[0.98] text-sm"
-            >
+            <Button onClick={refreshPreview} variant="secondary" className="flex-1">
               <RotateCcw size={16} />
               Refresh Preview
-            </button>
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium hover:bg-[#4a9bd9] disabled:opacity-50 active:scale-[0.98] text-sm"
-            >
+            </Button>
+            <Button onClick={handleSave} disabled={saving} variant="primary" className="flex-1">
               <Save size={16} />
               {saving ? "Saving..." : "Save & Apply"}
-            </button>
+            </Button>
           </div>
 
           {saveMsg && (
-            <div className={`px-3 py-2.5 rounded-lg text-sm font-medium ${
-              saveMsg.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
-            }`}>
+            <div
+              role="status"
+              className={`px-3 py-2.5 rounded-xl text-sm font-medium ${
+                saveMsg.type === "ok"
+                  ? "bg-ok-soft text-ok"
+                  : "bg-danger-soft text-danger"
+              }`}
+            >
               {saveMsg.text}
             </div>
           )}
@@ -236,24 +266,33 @@ export default function LabelDesigner() {
 
         {/* Preview */}
         <div className="lg:sticky lg:top-20 self-start">
-          <section className="bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4">
-            <h3 className="text-sm font-semibold mb-3">Preview</h3>
-            <div className="bg-[var(--bg)] rounded-lg p-4 flex items-center justify-center min-h-[200px]">
+          <Card as="section" className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-ink">Preview</h3>
+              <Badge tone="neutral">
+                {form.width} x {form.height} px
+              </Badge>
+            </div>
+            <div className="bg-surface-2 rounded-xl p-4 flex items-center justify-center min-h-[200px]">
               {previewUrl ? (
                 <img
                   src={previewUrl}
                   alt="Label preview"
-                  className="max-w-full h-auto rounded shadow-md border border-[var(--border)]"
+                  className="max-w-full h-auto rounded-lg shadow-md border border-line"
                   style={{ imageRendering: "auto" }}
                 />
               ) : (
-                <p className="text-sm text-[var(--text-secondary)]">Loading preview...</p>
+                <Skeleton className="h-32 w-full" />
               )}
             </div>
-            <p className="text-xs text-[var(--text-secondary)] mt-2 text-center">
+            <p className="text-xs text-muted mt-2 text-center">
               {form.width} x {form.height} px
             </p>
-          </section>
+            <Button onClick={handleSave} disabled={saving} variant="primary" className="w-full mt-3">
+              <Save size={16} />
+              {saving ? "Saving..." : "Save & Apply"}
+            </Button>
+          </Card>
         </div>
       </div>
     </div>
