@@ -3,7 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { removeItem, decrementItem, lookupBarcode, searchItems, getItemsByBarcode, getScannerMode, setScannerMode, saveBarcodeMapping } from "../api/client";
 import ScanInput from "../components/ScanInput";
 import CameraScanner from "../components/CameraScanner";
-import { LogIn, LogOut, X, Pencil } from "lucide-react";
+import TabButton from "../components/TabButton";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import PageHeader from "../components/ui/PageHeader";
+import { LogIn, LogOut, X, Pencil, CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 
 export default function Scanner() {
   const isMobile =
@@ -180,52 +184,67 @@ export default function Scanner() {
     }
   };
 
-  const resultColors = {
-    success: "bg-green-50 text-green-700 border-green-200",
-    warn: "bg-amber-50 text-amber-700 border-amber-200",
-    error: "bg-red-50 text-red-700 border-red-200",
+  const resultStyles = {
+    success: "bg-ok-soft border-ok/30 text-ok",
+    warn: "bg-warn-soft border-warn/30 text-warn",
+    error: "bg-danger-soft border-danger/30 text-danger",
   };
+
+  const resultIcons = {
+    success: CheckCircle2,
+    warn: AlertTriangle,
+    error: XCircle,
+  };
+
+  const modeHint = mode === "in"
+    ? "Scan a barcode to add a new item to the freezer."
+    : mode === "stockCheck"
+    ? "Scan barcodes to check stock levels."
+    : "Scan a barcode or QR label to remove an item from the freezer.";
 
   return (
     <div className="max-w-lg mx-auto">
-      <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Scanner</h2>
+      <PageHeader title="Scanner" subtitle={modeHint} />
 
       {/* Scan In / Scan Out mode toggle */}
-      <div className="flex gap-2 mb-3">
-          <ModeButton
-            active={mode === "in"}
-            onClick={() => changeMode("in")}
-            icon={<LogIn size={16} />}
-            label="Scan In"
-            color="green"
-          />
-          <ModeButton
-            active={mode === "out"}
-            onClick={() => changeMode("out")}
-            icon={<LogOut size={16} />}
-            label="Scan Out"
-            color="blue"
-          />
-         </div>
-  
-       <p className="text-xs text-gray-500 mb-4">
-          {mode === "in"
-            ? "Scan a barcode to add a new item to the freezer."
-            : mode === "stockCheck"
-            ? "Scan barcodes to check stock levels."
-            : "Scan a barcode or QR label to remove an item from the freezer."}
-       </p>
+      <div
+        role="group"
+        aria-label="Scan mode"
+        className="flex gap-2 mb-4 p-1 rounded-2xl bg-surface-2"
+      >
+        <ModeButton
+          active={mode === "in"}
+          onClick={() => changeMode("in")}
+          icon={<LogIn size={16} />}
+          label="Scan In"
+          color="ok"
+        />
+        <ModeButton
+          active={mode === "out"}
+          onClick={() => changeMode("out")}
+          icon={<LogOut size={16} />}
+          label="Scan Out"
+          color="brand"
+        />
+      </div>
 
       {/* Stock Check link */}
       <button
         onClick={() => changeMode("stockCheck")}
-        className="mb-4 w-full py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm font-medium text-amber-700 hover:bg-amber-100 active:scale-[0.98]"
+        className="mb-5 w-full h-11 px-4 inline-flex items-center justify-center gap-2
+          bg-warn-soft border border-warn/30 rounded-xl text-sm font-semibold text-warn
+          transition-colors hover:opacity-90 active:scale-[0.98]
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
       >
         🔍 Stock Check →
       </button>
 
       {/* Input method toggle */}
-      <div className="flex gap-2 mb-4 sm:mb-6">
+      <div
+        role="group"
+        aria-label="Scan input method"
+        className="flex gap-2 mb-4 sm:mb-6 p-1 rounded-2xl bg-surface-2"
+      >
         <TabButton
           active={inputTab === "camera"}
           onClick={() => setInputTab("camera")}
@@ -243,130 +262,143 @@ export default function Scanner() {
 
       {/* Match picker for scan-out with multiple results */}
       {matches && (
-        <div className="mt-4 bg-white rounded-xl border border-gray-200 overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-            <p className="text-sm font-medium text-gray-700">
+        <Card className="mt-4 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-line">
+            <p className="text-sm font-semibold text-ink">
               {matches.length} items found — tap to remove
             </p>
             <button
               onClick={() => setMatches(null)}
-              className="p-1 rounded hover:bg-gray-100"
+              aria-label="Dismiss matches"
+              className="p-1 rounded-lg text-muted hover:bg-surface-2 hover:text-ink
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
             >
-              <X size={16} className="text-gray-400" />
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
-          <div className="divide-y divide-gray-100 max-h-64 overflow-y-auto">
+          <div className="divide-y divide-line max-h-64 overflow-y-auto">
             {matches.map((item) => (
               <button
                 key={item.id}
                 onClick={() => doRemove(item)}
                 disabled={removing === item.id}
-                className="w-full text-left px-4 py-3 hover:bg-gray-50 active:bg-gray-100 flex items-center justify-between gap-3 disabled:opacity-50"
+                className="w-full text-left px-4 py-3 hover:bg-surface-2 active:bg-surface-2
+                  flex items-center justify-between gap-3 disabled:opacity-50"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-gray-900 truncate">
+                  <p className="text-sm font-medium text-ink truncate">
                     {item.name}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-muted mt-0.5">
                     {item.frozen_date} &middot; x{item.quantity}
                   </p>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex items-center gap-3 shrink-0">
                   {item.quantity > 1 && (
                     <span
                       onClick={(e) => { e.stopPropagation(); doDecrement(item); }}
-                      className="text-xs font-medium text-amber-600 cursor-pointer hover:underline"
+                      className="text-xs font-semibold text-warn cursor-pointer hover:underline"
                     >
                       -1
                     </span>
                   )}
-                  <span className="text-xs font-medium text-red-600">
+                  <span className="text-xs font-semibold text-danger">
                     {removing === item.id ? "..." : "Remove"}
                   </span>
                 </div>
               </button>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Result feedback */}
       {result && (
         <div
-          className={`mt-4 sm:mt-6 px-4 py-3 rounded-lg border text-sm font-medium ${
-            resultColors[result.type]
-          }`}
+          role="status"
+          className={`mt-4 sm:mt-6 px-4 py-3 rounded-xl border text-sm font-medium flex items-start gap-2.5 ${resultStyles[result.type]}`}
         >
-          {result.message}
+          {(() => {
+            const ResultIcon = resultIcons[result.type];
+            return ResultIcon ? <ResultIcon size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> : null;
+          })()}
+          <span>{result.message}</span>
         </div>
       )}
 
       {/* Barcode name fix form */}
       {fixBarcode && (
-        <div className="mt-4 bg-[var(--surface)] rounded-xl border border-amber-300 p-4 sm:p-5">
-          <h3 className="text-sm font-semibold text-amber-800 mb-3 flex items-center gap-2">
-            <Pencil size={16} />Fix Barcode Name
+        <Card className="mt-4 border-warn/40 p-4 sm:p-5">
+          <h3 className="text-sm font-semibold text-warn mb-1 flex items-center gap-2">
+            <Pencil size={16} aria-hidden="true" />
+            Fix Barcode Name
           </h3>
-          <p className="text-xs text-[var(--text-secondary)] mb-3">
+          <p className="text-xs text-muted mb-4">
             This barcode currently resolves to "{fixName}". Edit the name below so future scans resolve correctly.
           </p>
-          <label className="block text-sm font-medium text-[var(--text)] mb-1.5">Barcode</label>
-          <input type="text" value={fixBarcode} readOnly className="w-full border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm bg-[var(--bg)] text-[var(--text-secondary)] mb-3" />
-          <label className="block text-sm font-medium text-[var(--text)] mb-1.5">Product Name</label>
-          <input type="text" value={fixName} onChange={(e) => setFixName(e.target.value)} className="w-full border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none bg-[var(--surface)] text-[var(--text)] mb-3" />
-          <label className="block text-sm font-medium text-[var(--text)] mb-1.5">Brand (optional)</label>
-          <input type="text" value={fixBrand} onChange={(e) => setFixBrand(e.target.value)} placeholder="Optional" className="w-full border border-[var(--border)] rounded-lg px-3 py-2.5 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none bg-[var(--surface)] text-[var(--text)] mb-4" />
-          <div className="flex gap-2">
-            <button onClick={handleFixBarcode} disabled={fixing || !fixName.trim()} className="flex-1 py-2.5 bg-amber-600 text-white rounded-lg font-medium hover:bg-amber-700 active:scale-[0.98] disabled:opacity-50 text-sm">
+          <label className="block text-xs font-semibold text-muted mb-1.5">Barcode</label>
+          <input
+            type="text"
+            value={fixBarcode}
+            readOnly
+            className="w-full rounded-xl border border-line bg-surface-2 px-3 h-10 text-sm text-muted font-mono mb-3"
+          />
+          <label className="block text-xs font-semibold text-muted mb-1.5">Product Name</label>
+          <input
+            type="text"
+            value={fixName}
+            onChange={(e) => setFixName(e.target.value)}
+            className="w-full rounded-xl border border-line bg-surface px-3 h-10 text-sm mb-3
+              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+          />
+          <label className="block text-xs font-semibold text-muted mb-1.5">Brand (optional)</label>
+          <input
+            type="text"
+            value={fixBrand}
+            onChange={(e) => setFixBrand(e.target.value)}
+            placeholder="Optional"
+            className="w-full rounded-xl border border-line bg-surface px-3 h-10 text-sm mb-4
+              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={handleFixBarcode} disabled={fixing || !fixName.trim()} className="flex-1">
               {fixing ? "Saving..." : "Save"}
-            </button>
-            <button onClick={handleUseCached} className="flex-1 py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium hover:bg-[#4a9bd9] active:scale-[0.98] text-sm">
+            </Button>
+            <Button variant="secondary" onClick={handleUseCached} className="flex-1">
               Use as-is → Add Item
-            </button>
-            <button onClick={() => { setFixBarcode(null); setResult(null); }} className="py-2.5 px-3 bg-[var(--bg)] text-[var(--text-secondary)] rounded-lg font-medium hover:bg-[var(--border)] active:scale-[0.98] text-sm">
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => { setFixBarcode(null); setResult(null); }}
+            >
               Cancel
-            </button>
+            </Button>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );
 }
 
-function ModeButton({ active, onClick, icon, label, color }) {
-  const colors = {
-    green: active
-      ? "bg-green-600 text-white"
-      : "bg-gray-100 text-gray-600 hover:bg-gray-200",
-    blue: active
-      ? "bg-[var(--ice-blue)] text-white"
-      : "bg-gray-100 text-gray-600 hover:bg-gray-200",
-    amber: active
-      ? "bg-amber-600 text-white"
-      : "bg-gray-100 text-gray-600 hover:bg-gray-200",
-  };
+const MODE_COLORS = {
+  ok: "bg-ok text-white shadow-sm",
+  brand: "bg-brand text-white shadow-sm",
+  amber: "bg-warn text-white shadow-sm",
+};
 
+function ModeButton({ active, onClick, icon, label, color }) {
   return (
     <button
       onClick={onClick}
-      className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${colors[color]}`}
+      aria-pressed={active}
+      className={`flex-1 flex items-center justify-center gap-2 h-10 rounded-xl text-sm font-semibold
+        transition-colors active:scale-[0.98]
+        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]
+        ${active
+          ? MODE_COLORS[color]
+          : "text-muted hover:bg-surface hover:text-ink"}`}
     >
       {icon}
-      {label}
-    </button>
-  );
-}
-
-function TabButton({ active, onClick, label }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${
-        active
-          ? "bg-[var(--ice-blue)] text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
       {label}
     </button>
   );
