@@ -1,13 +1,10 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { X, AlertTriangle, Package } from "lucide-react";
 
 export default function AlertBanner({ alerts = [] }) {
   const [dismissed, setDismissed] = useState(new Set());
 
   if (!alerts.length) return null;
-
-  const visible = alerts.filter((_, i) => !dismissed.has(i));
-  if (!visible.length) return null;
 
   const dismiss = (idx) => setDismissed((s) => new Set(s).add(idx));
 
@@ -17,20 +14,29 @@ export default function AlertBanner({ alerts = [] }) {
         if (dismissed.has(i)) return null;
 
         const isLowStock = alert.type === "low_stock";
-        const bg = isLowStock ? "bg-red-50 border-red-200" : "bg-amber-50 border-amber-200";
-        const text = isLowStock ? "text-red-700" : "text-amber-700";
+        const Icon = isLowStock ? Package : AlertTriangle;
 
         return (
           <div
             key={i}
-            className={`flex items-start gap-2 justify-between px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg border ${bg}`}
+            role="status"
+            className={`flex items-start gap-2.5 justify-between px-3 sm:px-4 py-2.5 sm:py-3
+              rounded-xl border ${isLowStock ? "bg-danger-soft border-danger/30" : "bg-warn-soft border-warn/30"}`}
           >
-            <span className={`text-xs sm:text-sm font-medium ${text} leading-snug`}>
+            <span
+              className={`flex items-start gap-2 text-xs sm:text-sm font-medium leading-snug
+                ${isLowStock ? "text-danger" : "text-warn"}`}
+            >
+              <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               {isLowStock
                 ? `Only ${alert.current_count} items left in freezer`
                 : `${alert.name} has been frozen for ${alert.days_frozen} days`}
             </span>
-            <button onClick={() => dismiss(i)} className={`${text} hover:opacity-70 shrink-0 p-0.5`}>
+            <button
+              onClick={() => dismiss(i)}
+              aria-label="Dismiss alert"
+              className={`${isLowStock ? "text-danger" : "text-warn"} opacity-70 hover:opacity-100 shrink-0 p-0.5 rounded`}
+            >
               <X size={16} />
             </button>
           </div>

@@ -1,4 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from "react";
+import { ScanLine } from "lucide-react";
+import Card from "./ui/Card";
 
 export default function ScanInput({ onScan }) {
   const inputRef = useRef(null);
@@ -38,14 +40,26 @@ export default function ScanInput({ onScan }) {
   };
 
   return (
-    <div className="flex flex-col items-center gap-4 py-8">
+    <Card className="flex flex-col items-center gap-4 px-4 py-8">
+      <div className="grid place-items-center w-12 h-12 rounded-2xl bg-brand-soft text-brand">
+        <ScanLine size={24} aria-hidden="true" />
+      </div>
       <div className="flex items-center gap-2">
         <span className="relative flex h-3 w-3">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--ice-blue)] opacity-75" />
-          <span className="relative inline-flex rounded-full h-3 w-3 bg-[var(--ice-blue)]" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
+          <span className="relative inline-flex rounded-full h-3 w-3 bg-brand" />
         </span>
-        <span className="text-sm text-gray-500">Listening for USB scanner...</span>
+        <span className="text-sm text-muted">Listening for USB scanner...</span>
       </div>
+      {buffer.length > 0 && (
+        <div
+          role="status"
+          className="min-h-10 w-full max-w-xs flex items-center justify-center rounded-xl
+            border border-line bg-surface-2 px-3 font-mono text-sm text-ink tracking-wider"
+        >
+          {buffer}
+        </div>
+      )}
       <input
         ref={inputRef}
         onKeyDown={handleKeyDown}
@@ -53,6 +67,6 @@ export default function ScanInput({ onScan }) {
         aria-label="Scanner input"
         autoFocus
       />
-    </div>
+    </Card>
   );
 }

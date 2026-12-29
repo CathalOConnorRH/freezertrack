@@ -40,7 +40,7 @@ export default function Modal({ open, onClose, title, children }) {
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-black/40 z-50 flex items-end md:items-center justify-center"
+      className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-50 flex items-end md:items-center justify-center"
       onClick={(e) => e.target === overlayRef.current && onClose()}
       role="dialog"
       aria-modal="true"
@@ -49,16 +49,16 @@ export default function Modal({ open, onClose, title, children }) {
       <div
         ref={contentRef}
         tabIndex={-1}
-        className="bg-[var(--surface)] w-full md:max-w-md rounded-t-2xl md:rounded-2xl p-5 sm:p-6 max-h-[85vh] overflow-y-auto outline-none"
+        className="bg-surface border border-line w-full md:max-w-md rounded-t-2xl md:rounded-2xl p-5 sm:p-6 max-h-[85vh] overflow-y-auto outline-none shadow-2xl"
       >
         <div className="flex justify-between items-start mb-4">
-          <h3 className="text-lg font-bold text-[var(--text)]">{title}</h3>
+          <h3 className="text-lg font-bold text-ink">{title}</h3>
           <button
             onClick={onClose}
-            className="p-1 -m-1 rounded-lg hover:bg-[var(--border)]"
+            className="p-1.5 -m-1.5 rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
             aria-label="Close"
           >
-            <X size={20} className="text-[var(--text-secondary)]" />
+            <X size={20} />
           </button>
         </div>
         {children}

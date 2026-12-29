@@ -7,9 +7,15 @@ import {
 } from "../api/client";
 import {
   RefreshCw, Save, RotateCcw, Download, FileDown, Upload,
-  Printer, Plus, Trash2, Sun, Moon, Monitor,
+  Printer, Plus, Trash2, Sun, Moon, Monitor, AlertTriangle,
 } from "lucide-react";
 import useTheme from "../hooks/useTheme";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import PageHeader from "../components/ui/PageHeader";
+import Modal from "../components/Modal";
+import EmptyState from "../components/ui/EmptyState";
+import { CardListSkeleton } from "../components/ui/Skeleton";
 
 const CONFIG_FIELDS = {
   NIIMBOT_MAC: { label: "Printer Bluetooth MAC", placeholder: "AA:BB:CC:DD:EE:FF" },
@@ -30,10 +36,48 @@ const LABEL_FIELDS = {
   LABEL_SHOW_CATEGORY: { label: "Show category on label", type: "toggle" },
 };
 
+/* Shared form-control classes (UI kit §3) */
+const inputCls =
+  "w-full h-10 rounded-xl border border-line bg-surface px-3 text-sm text-ink " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
+const labelCls = "block text-xs font-semibold text-muted mb-1.5";
+/* Anchor styling matching Button variant="secondary" */
+const linkCls =
+  "inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl text-sm font-semibold " +
+  "bg-surface-2 text-ink border border-line hover:border-brand/50 active:scale-[0.98] " +
+  "transition-[background,color,border-color,transform] " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
+
+function Msg({ kind, children }) {
+  return (
+    <div
+      className={`px-3 py-2.5 rounded-xl text-sm font-medium ${
+        kind === "ok" ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"
+      }`}
+    >
+      {children}
+    </div>
+  );
+}
+
 export default function Admin() {
   const { theme, setTheme } = useTheme();
   const [config, setConfig] = useState(null);
   const [loadError, setLoadError] = useState(false);
+  // Destructive-action confirmation: { title, message, action, errorText }
+  const [confirmOp, setConfirmOp] = useState(null);
+
+  const runConfirmed = async () => {
+    const op = confirmOp;
+    setConfirmOp(null);
+    if (!op) return;
+    try {
+      const msg = await op.action();
+      if (msg) setSaveMsg({ type: "ok", text: msg });
+    } catch {
+      setSaveMsg({ type: "err", text: op.errorText || "Action failed." });
+    }
+  };
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState(null);
@@ -93,14 +137,20 @@ export default function Admin() {
     finally { setRestarting(false); }
   };
 
-  const handleUpdate = async () => {
-    if (!confirm("Update FreezerTrack to the latest version?")) return;
-    setUpdating(true); setUpdateLog(""); setUpdateDone(null);
-    try { await triggerUpdate(); }
-    catch (e) {
-      if (e.response?.status === 409) setUpdateLog("Update already in progress...\n");
-      else { setUpdating(false); setUpdateDone("failed"); }
-    }
+  const handleUpdate = () => {
+    setConfirmOp({
+      title: "Update FreezerTrack",
+      message: "Update FreezerTrack to the latest version?",
+      action: async () => {
+        setUpdating(true); setUpdateLog(""); setUpdateDone(null);
+        try {
+          await triggerUpdate();
+        } catch (e) {
+          if (e.response?.status === 409) setUpdateLog("Update already in progress...\n");
+          else { setUpdating(false); setUpdateDone("failed"); }
+        }
+      },
+    });
   };
 
   const checkPrinter = async () => {
@@ -116,41 +166,65 @@ export default function Admin() {
     getFreezers().then(setFreezers);
   };
 
-  const handleDeleteFreezer = async (id) => {
-    try { await deleteFreezer(id); getFreezers().then(setFreezers); }
-    catch { alert("Cannot delete a freezer that has items in it."); }
+  const handleDeleteFreezer = (id) => {
+    setConfirmOp({
+      title: "Delete freezer",
+      message: "Delete this freezer? Freezers with items in them cannot be deleted.",
+      errorText: "Cannot delete a freezer that has items in it.",
+      action: async () => {
+        await deleteFreezer(id);
+        getFreezers().then(setFreezers);
+        return "Freezer deleted.";
+      },
+    });
   };
 
-  const handlePurgeAllItems = async () => {
-    if (!confirm("Delete ALL food items (active + deleted)? This cannot be undone.")) return;
-    try {
-      const res = await purgeAllItems();
-      alert(`Deleted ${res.deleted} items.`);
-    } catch { alert("Failed to purge items."); }
+  const handlePurgeAllItems = () => {
+    setConfirmOp({
+      title: "Purge all items",
+      message: "Delete ALL food items (active + deleted)? This cannot be undone.",
+      errorText: "Failed to purge items.",
+      action: async () => {
+        const res = await purgeAllItems();
+        return `Deleted ${res.deleted} items.`;
+      },
+    });
   };
 
-  const handlePurgeHistory = async () => {
-    if (!confirm("Hard-delete all soft-deleted items? This cannot be undone.")) return;
-    try {
-      const res = await purgeHistory();
-      alert(`Deleted ${res.deleted} deleted items.`);
-    } catch { alert("Failed to purge history."); }
+  const handlePurgeHistory = () => {
+    setConfirmOp({
+      title: "Purge history",
+      message: "Hard-delete all soft-deleted items? This cannot be undone.",
+      errorText: "Failed to purge history.",
+      action: async () => {
+        const res = await purgeHistory();
+        return `Deleted ${res.deleted} deleted items.`;
+      },
+    });
   };
 
-  const handlePurgeBarcodeCache = async () => {
-    if (!confirm("Clear the barcode lookup cache?")) return;
-    try {
-      const res = await purgeBarcodeCache();
-      alert(`Cleared ${res.deleted} cache entries.`);
-    } catch { alert("Failed to purge cache."); }
+  const handlePurgeBarcodeCache = () => {
+    setConfirmOp({
+      title: "Clear barcode cache",
+      message: "Clear the barcode lookup cache?",
+      errorText: "Failed to purge cache.",
+      action: async () => {
+        const res = await purgeBarcodeCache();
+        return `Cleared ${res.deleted} cache entries.`;
+      },
+    });
   };
 
-  const handlePurgeShopping = async () => {
-    if (!confirm("Delete all shopping list items (active + completed)?")) return;
-    try {
-      const res = await purgeShopping();
-      alert(`Deleted ${res.deleted} shopping items.`);
-    } catch { alert("Failed to purge shopping list."); }
+  const handlePurgeShopping = () => {
+    setConfirmOp({
+      title: "Purge shopping list",
+      message: "Delete all shopping list items (active + completed)?",
+      errorText: "Failed to purge shopping list.",
+      action: async () => {
+        const res = await purgeShopping();
+        return `Deleted ${res.deleted} shopping items.`;
+      },
+    });
   };
 
   const set = (key) => (e) => {
@@ -160,155 +234,284 @@ export default function Admin() {
 
   if (loadError) {
     return (
-      <div className="max-w-2xl mx-auto py-12 text-center">
-        <p className="text-red-600 font-medium mb-2">Failed to load settings</p>
-        <p className="text-sm text-[var(--text-secondary)]">Check that FreezerTrack is fully installed.</p>
+      <div className="max-w-2xl mx-auto">
+        <PageHeader title="Admin" />
+        <Card className="p-6 text-center">
+          <p className="text-danger font-medium mb-2">Failed to load settings</p>
+          <p className="text-sm text-muted">Check that FreezerTrack is fully installed.</p>
+        </Card>
       </div>
     );
   }
 
-  if (!config) return <div className="max-w-2xl mx-auto py-12 text-center text-[var(--text-secondary)]">Loading...</div>;
+  if (!config) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <PageHeader title="Admin" />
+        <CardListSkeleton count={5} />
+      </div>
+    );
+  }
 
-  const inputCls = "w-full border border-[var(--border)] rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none bg-[var(--surface)] text-[var(--text)]";
-  const sectionCls = "bg-[var(--surface)] rounded-xl border border-[var(--border)] p-4 sm:p-6 mb-4 sm:mb-6";
   const isTruthy = (v) => v === "true" || v === "True";
 
   const renderFields = (fields) =>
     Object.entries(fields).map(([key, meta]) => (
       <div key={key}>
-        <label className="block text-sm font-medium text-[var(--text)] mb-1.5">{meta.label}</label>
+        <label className={labelCls}>{meta.label}</label>
         {meta.type === "toggle" ? (
           <label className="flex items-center gap-3 cursor-pointer">
-            <input type="checkbox" checked={isTruthy(form[key])} onChange={(e) => setForm((f) => ({ ...f, [key]: String(e.target.checked) }))} className="w-5 h-5 sm:w-4 sm:h-4 rounded text-[var(--ice-blue)]" />
-            <span className="text-sm text-[var(--text-secondary)]">{isTruthy(form[key]) ? "Enabled" : "Disabled"}</span>
+            <input
+              type="checkbox"
+              checked={isTruthy(form[key])}
+              onChange={(e) => setForm((f) => ({ ...f, [key]: String(e.target.checked) }))}
+              className="w-5 h-5 sm:w-4 sm:h-4 rounded accent-[var(--c-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+            />
+            <span className="text-sm text-muted">{isTruthy(form[key]) ? "Enabled" : "Disabled"}</span>
           </label>
         ) : (
-          <input type={meta.type === "number" ? "number" : "text"} value={form[key] || ""} onChange={set(key)} placeholder={meta.placeholder || ""} className={inputCls} />
+          <input
+            type={meta.type === "number" ? "number" : "text"}
+            value={form[key] || ""}
+            onChange={set(key)}
+            placeholder={meta.placeholder || ""}
+            className={inputCls}
+          />
         )}
       </div>
     ));
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Admin</h2>
+    <div className="max-w-2xl mx-auto space-y-4 sm:space-y-6">
+      <PageHeader title="Admin" />
 
-      {/* Theme */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-3">Appearance</h3>
-        <div className="flex gap-2">
-          {[{ value: "light", icon: Sun, label: "Light" }, { value: "dark", icon: Moon, label: "Dark" }, { value: "system", icon: Monitor, label: "System" }].map(({ value, icon: Icon, label }) => (
-            <button key={value} onClick={() => setTheme(value)} className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${theme === value ? "bg-[var(--ice-blue)] text-white" : "bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--border)]"}`}>
-              <Icon size={16} />{label}
+      {/* Appearance */}
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-3">Appearance</h3>
+        <div className="flex gap-2 rounded-xl bg-surface-2 p-1">
+          {[
+            { value: "light", icon: Sun, label: "Light" },
+            { value: "dark", icon: Moon, label: "Dark" },
+            { value: "system", icon: Monitor, label: "System" },
+          ].map(({ value, icon: Icon, label }) => (
+            <button
+              key={value}
+              onClick={() => setTheme(value)}
+              aria-pressed={theme === value}
+              className={`flex-1 flex items-center justify-center gap-2 h-10 rounded-lg text-sm font-semibold transition-colors active:scale-[0.98]
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]
+                ${theme === value ? "bg-brand text-white shadow-sm" : "text-muted hover:bg-surface hover:text-ink"}`}
+            >
+              <Icon size={16} aria-hidden="true" />
+              {label}
             </button>
           ))}
         </div>
-      </section>
+      </Card>
 
       {/* Printer Status */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-3">Printer</h3>
-        <button onClick={checkPrinter} className="w-full flex items-center justify-center gap-2 py-2.5 bg-[var(--bg)] text-[var(--text)] rounded-lg text-sm font-medium hover:bg-[var(--border)] active:scale-[0.98]">
-          <Printer size={16} />Check Printer Status
-        </button>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-3">Printer</h3>
+        <Button variant="secondary" onClick={checkPrinter} className="w-full">
+          <Printer size={16} aria-hidden="true" />
+          Check Printer Status
+        </Button>
         {printerStatus && (
-          <div className={`mt-3 flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium ${printerStatus.connected ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>
-            <span className={`w-2.5 h-2.5 rounded-full ${printerStatus.connected ? "bg-green-500" : "bg-red-500"}`} />
-            {printerStatus.connected ? `Connected (${printerStatus.mac})` : `Not connected: ${printerStatus.error || "unreachable"}`}
+          <div
+            className={`mt-3 flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium ${
+              printerStatus.connected ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"
+            }`}
+          >
+            <span className={`w-2.5 h-2.5 rounded-full ${printerStatus.connected ? "bg-ok" : "bg-danger"}`} />
+            {printerStatus.connected
+              ? `Connected (${printerStatus.mac})`
+              : `Not connected: ${printerStatus.error || "unreachable"}`}
           </div>
         )}
-      </section>
+      </Card>
 
       {/* Configuration */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-4">Configuration</h3>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-4">Configuration</h3>
         <div className="space-y-4">{renderFields(CONFIG_FIELDS)}</div>
-        {saveMsg && <div className={`mt-4 px-3 py-2.5 rounded-lg text-sm font-medium ${saveMsg.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{saveMsg.text}</div>}
+        {saveMsg && <div className="mt-4"><Msg kind={saveMsg.type}>{saveMsg.text}</Msg></div>}
         <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mt-5">
-          <button onClick={handleSave} disabled={saving} className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium hover:bg-[#4a9bd9] disabled:opacity-50 active:scale-[0.98]">
-            <Save size={16} />{saving ? "Saving..." : "Save Settings"}
-          </button>
-          <button onClick={handleRestart} disabled={restarting} className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--bg)] text-[var(--text)] rounded-lg font-medium hover:bg-[var(--border)] disabled:opacity-50 active:scale-[0.98]">
-            <RotateCcw size={16} />{restarting ? "Restarting..." : "Restart Service"}
-          </button>
+          <Button onClick={handleSave} disabled={saving} className="flex-1">
+            <Save size={16} aria-hidden="true" />
+            {saving ? "Saving..." : "Save Settings"}
+          </Button>
+          <Button variant="secondary" onClick={handleRestart} disabled={restarting} className="flex-1">
+            <RotateCcw size={16} aria-hidden="true" />
+            {restarting ? "Restarting..." : "Restart Service"}
+          </Button>
         </div>
-      </section>
+      </Card>
 
       {/* Label Settings */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-4">Label Template</h3>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-4">Label Template</h3>
         <div className="space-y-4">{renderFields(LABEL_FIELDS)}</div>
-        <p className="text-xs text-[var(--text-secondary)] mt-3">Save settings above to apply. Cached labels will be regenerated on next print.</p>
-      </section>
+        <p className="text-xs text-muted mt-3">Save settings above to apply. Cached labels will be regenerated on next print.</p>
+      </Card>
 
       {/* Freezer Management */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-3">Freezers</h3>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-3">Freezers</h3>
         <div className="flex gap-2 mb-3">
-          <input type="text" placeholder="New freezer name..." value={newFreezerName} onChange={(e) => setNewFreezerName(e.target.value)} className={`flex-1 ${inputCls}`} />
-          <button onClick={handleAddFreezer} disabled={!newFreezerName.trim()} className="px-4 py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium disabled:opacity-50 active:scale-[0.98]"><Plus size={18} /></button>
+          <input
+            type="text"
+            placeholder="New freezer name..."
+            value={newFreezerName}
+            onChange={(e) => setNewFreezerName(e.target.value)}
+            className={`flex-1 ${inputCls}`}
+            aria-label="New freezer name"
+          />
+          <Button onClick={handleAddFreezer} disabled={!newFreezerName.trim()} aria-label="Add freezer">
+            <Plus size={18} aria-hidden="true" />
+          </Button>
         </div>
         <div className="space-y-2">
           {freezers.map((f) => (
-            <div key={f.id} className="flex items-center justify-between bg-[var(--bg)] rounded-lg px-4 py-3">
+            <div key={f.id} className="flex items-center justify-between bg-surface-2 rounded-xl px-4 py-3">
               <div>
-                <p className="text-sm font-medium text-[var(--text)]">{f.name}</p>
-                <p className="text-xs text-[var(--text-secondary)]">{f.item_count} items{f.location ? ` · ${f.location}` : ""}</p>
+                <p className="text-sm font-medium text-ink">{f.name}</p>
+                <p className="text-xs text-muted">{f.item_count} items{f.location ? ` · ${f.location}` : ""}</p>
               </div>
-              <button onClick={() => handleDeleteFreezer(f.id)} className="p-1 text-[var(--text-secondary)] hover:text-red-500"><Trash2 size={16} /></button>
+              <button
+                onClick={() => handleDeleteFreezer(f.id)}
+                aria-label={`Delete freezer ${f.name}`}
+                className="p-1 rounded-lg text-muted hover:text-danger hover:bg-danger-soft transition-colors
+                  focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+              >
+                <Trash2 size={16} />
+              </button>
             </div>
           ))}
-          {freezers.length === 0 && <p className="text-sm text-[var(--text-secondary)] text-center py-4">No freezers configured. Items use the default freezer.</p>}
         </div>
-      </section>
+        {freezers.length === 0 && (
+          <EmptyState
+            icon={Plus}
+            title="No freezers configured. Items use the default freezer."
+          />
+        )}
+      </Card>
 
       {/* Data Management */}
-       <section className={sectionCls}>
-         <h3 className="text-base sm:text-lg font-semibold mb-4">Data Management</h3>
-         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 mb-4">
-           <a href="/api/admin/export/csv" download className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--bg)] text-[var(--text)] rounded-lg font-medium hover:bg-[var(--border)] active:scale-[0.98] text-sm"><FileDown size={16} />Export CSV</a>
-           <a href="/api/admin/export/json" download className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--bg)] text-[var(--text)] rounded-lg font-medium hover:bg-[var(--border)] active:scale-[0.98] text-sm"><FileDown size={16} />Export JSON</a>
-         </div>
-         <div className="border-t border-[var(--border)] pt-4">
-           <h4 className="text-sm font-medium text-[var(--text)] mb-3">Database Backup</h4>
-           <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-             <a href="/api/admin/backup" download className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium hover:bg-[#4a9bd9] active:scale-[0.98] text-sm"><Download size={16} />Download Backup</a>
-             <label className="flex-1 flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 active:scale-[0.98] text-sm cursor-pointer">
-               <Upload size={16} />Restore Backup
-               <input type="file" accept=".db" className="hidden" onChange={async (e) => {
-                 const file = e.target.files?.[0]; if (!file) return;
-                 if (!confirm("This will REPLACE all current data. Are you sure?")) return;
-                 try { const res = await restoreBackup(file); setSaveMsg({ type: "ok", text: res.message }); }
-                 catch { setSaveMsg({ type: "err", text: "Failed to restore." }); }
-                 e.target.value = "";
-               }} />
-             </label>
-           </div>
-         </div>
-         <div className="border-t border-[var(--border)] pt-4 mt-4">
-           <h4 className="text-sm font-medium text-red-600 mb-3">Danger Zone</h4>
-           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-             <button onClick={handlePurgeAllItems} className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 active:scale-[0.98] text-sm"><Trash2 size={16} />Delete All Items</button>
-             <button onClick={handlePurgeHistory} className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 active:scale-[0.98] text-sm"><Trash2 size={16} />Purge Deleted Items</button>
-             <button onClick={handlePurgeBarcodeCache} className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 active:scale-[0.98] text-sm">Clear Barcode Cache</button>
-             <button onClick={handlePurgeShopping} className="flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-orange-600 text-white rounded-lg font-medium hover:bg-orange-700 active:scale-[0.98] text-sm">Clear Shopping List</button>
-           </div>
-         </div>
-       </section>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-4">Data Management</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 mb-4">
+          <a href="/api/admin/export/csv" download className={linkCls}>
+            <FileDown size={16} aria-hidden="true" />
+            Export CSV
+          </a>
+          <a href="/api/admin/export/json" download className={linkCls}>
+            <FileDown size={16} aria-hidden="true" />
+            Export JSON
+          </a>
+        </div>
+        <div className="border-t border-line pt-4">
+          <h4 className="text-sm font-semibold text-ink mb-3">Database Backup</h4>
+          <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+            <a href="/api/admin/backup" download className={`${linkCls} flex-1 bg-brand text-white border-transparent hover:bg-brand-strong`}>
+              <Download size={16} aria-hidden="true" />
+              Download Backup
+            </a>
+            <label
+              className={`flex-1 ${linkCls} border-danger text-danger hover:bg-danger-soft cursor-pointer
+                focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--c-ring)]`}
+            >
+              <Upload size={16} aria-hidden="true" />
+              Restore Backup
+              <input type="file" accept=".db" className="hidden" onChange={async (e) => {
+                const file = e.target.files?.[0]; if (!file) return;
+                setConfirmOp({
+                  title: "Restore backup",
+                  message: `Restore "${file.name}"? This will REPLACE all current data.`,
+                  errorText: "Failed to restore.",
+                  action: async () => {
+                    const res = await restoreBackup(file);
+                    return res.message;
+                  },
+                });
+                e.target.value = "";
+              }} />
+            </label>
+          </div>
+        </div>
+      </Card>
+
+      {/* Danger Zone */}
+      <Card className="p-4 sm:p-6 border-danger/40">
+        <h3 className="text-sm font-bold text-danger flex items-center gap-2 mb-1">
+          <AlertTriangle size={16} aria-hidden="true" />
+          Danger Zone
+        </h3>
+        <p className="text-xs text-muted mb-4">These operations permanently delete data and cannot be undone.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+          <Button variant="danger" onClick={handlePurgeAllItems}>
+            <Trash2 size={16} aria-hidden="true" />
+            Delete All Items
+          </Button>
+          <Button variant="danger" onClick={handlePurgeHistory}>
+            <Trash2 size={16} aria-hidden="true" />
+            Purge Deleted Items
+          </Button>
+          <Button variant="outlineDanger" onClick={handlePurgeBarcodeCache}>Clear Barcode Cache</Button>
+          <Button variant="outlineDanger" onClick={handlePurgeShopping}>Clear Shopping List</Button>
+        </div>
+      </Card>
 
       {/* Software Update */}
-      <section className={sectionCls}>
-        <h3 className="text-base sm:text-lg font-semibold mb-2">Software Update</h3>
-        <p className="text-sm text-[var(--text-secondary)] mb-4">Pull latest from GitHub, rebuild, and restart.</p>
-        <button onClick={handleUpdate} disabled={updating} className="w-full flex items-center justify-center gap-2 py-3 sm:py-2.5 bg-[var(--navy)] text-white rounded-lg font-medium hover:bg-[#243556] disabled:opacity-50 active:scale-[0.98]">
-          {updating ? <><RefreshCw size={16} className="animate-spin" />Updating...</> : <><Download size={16} />Check for Updates</>}
-        </button>
+      <Card className="p-4 sm:p-6">
+        <h3 className="text-base sm:text-lg font-semibold text-ink mb-2">Software Update</h3>
+        <p className="text-sm text-muted mb-4">Pull latest from GitHub, rebuild, and restart.</p>
+        <Button variant="secondary" onClick={handleUpdate} disabled={updating} className="w-full">
+          {updating ? (
+            <>
+              <RefreshCw size={16} className="animate-spin" aria-hidden="true" />
+              Updating...
+            </>
+          ) : (
+            <>
+              <Download size={16} aria-hidden="true" />
+              Check for Updates
+            </>
+          )}
+        </Button>
         {(updateLog || updateDone) && (
           <div className="mt-4">
-            <div ref={logRef} className="bg-gray-900 text-gray-100 text-xs font-mono rounded-lg p-3 sm:p-4 max-h-64 overflow-y-auto whitespace-pre-wrap">{updateLog || "Waiting..."}</div>
-            {updateDone && <div className={`mt-3 px-3 py-2.5 rounded-lg text-sm font-medium ${updateDone === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}>{updateDone === "success" ? "Update complete. App will reload shortly." : "Update failed. Check log above."}</div>}
+            <div
+              ref={logRef}
+              className="bg-surface-2 border border-line text-ink text-xs font-mono rounded-xl p-3 sm:p-4 max-h-64 overflow-y-auto whitespace-pre-wrap"
+            >
+              {updateLog || "Waiting..."}
+            </div>
+            {updateDone && (
+              <div className="mt-3">
+                <Msg kind={updateDone === "success" ? "ok" : "err"}>
+                  {updateDone === "success" ? "Update complete. App will reload shortly." : "Update failed. Check log above."}
+                </Msg>
+              </div>
+            )}
           </div>
         )}
-      </section>
+      </Card>
+
+      {/* Destructive-action confirmation dialog */}
+      <Modal open={!!confirmOp} onClose={() => setConfirmOp(null)} title={confirmOp?.title || ""}>
+        {confirmOp && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={20} className="shrink-0 text-danger mt-0.5" aria-hidden="true" />
+              <p className="text-sm text-ink">{confirmOp.message}</p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setConfirmOp(null)}>Cancel</Button>
+              <Button variant="danger" onClick={runConfirmed}>Confirm</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

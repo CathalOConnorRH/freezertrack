@@ -3,6 +3,12 @@ import { useNavigate } from "react-router-dom";
 import ScanInput from "../components/ScanInput";
 import CameraScanner from "../components/CameraScanner";
 import Modal from "../components/Modal";
+import TabButton from "../components/TabButton";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
+import Badge from "../components/ui/Badge";
+import PageHeader from "../components/ui/PageHeader";
+import { CheckCheck, PackageSearch, ClipboardCheck } from "lucide-react";
 
 import {
   startStockCheck,
@@ -160,24 +166,59 @@ export default function StockCheck() {
     navigate("/");
   };
 
+  const inputCls =
+    "w-full rounded-xl border border-line bg-surface px-3 h-10 text-sm " +
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
+
+  const scanResultStyles = {
+    found: "bg-ok-soft border-ok/30 text-ok",
+    created: "bg-brand-soft border-brand/30 text-brand",
+    error: "bg-danger-soft border-danger/30 text-danger",
+  };
+
+  function ProgressBar() {
+    const pct = progress.total > 0 ? (progress.scanned / progress.total) * 100 : 0;
+    return (
+      <div
+        className="w-full bg-surface-2 rounded-full h-2 overflow-hidden"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.scanned}
+        aria-label="Stock check progress"
+      >
+        <div
+          className="bg-brand h-2 rounded-full transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    );
+  }
+
   // ── Render ─────────────────────────────────────────────────────────────
 
   if (phase === PHASES.START) {
     return (
-      <div className="max-w-lg mx-auto p-4 flex flex-col items-center justify-center min-h-[60vh] gap-6">
-        <h2 className="text-2xl font-bold">Stock Check</h2>
-        <p className="text-gray-500 text-center max-w-sm">
-          Scan every item in the freezer to verify stock levels. Missing items
-          are ones that were never scanned — they may have been removed without
-          being recorded.
-        </p>
-        <button
-          onClick={handleStart}
-          disabled={loading}
-          className="px-8 py-4 bg-[var(--ice-blue)] text-white rounded-xl text-lg font-semibold disabled:opacity-50"
-        >
-          {loading ? "Starting..." : "Start Stock Check"}
-        </button>
+      <div className="max-w-lg mx-auto p-4">
+        <PageHeader title="Stock Check" />
+        <Card className="flex flex-col items-center justify-center text-center px-6 py-12 gap-5">
+          <div className="grid place-items-center w-14 h-14 rounded-2xl bg-brand-soft text-brand">
+            <ClipboardCheck size={28} aria-hidden="true" />
+          </div>
+          <p className="text-sm text-muted max-w-sm">
+            Scan every item in the freezer to verify stock levels. Missing items
+            are ones that were never scanned — they may have been removed without
+            being recorded.
+          </p>
+          <Button
+            onClick={handleStart}
+            disabled={loading}
+            size="lg"
+            className="w-full sm:w-auto px-8 py-6 h-auto text-lg"
+          >
+            {loading ? "Starting..." : "Start Stock Check"}
+          </Button>
+        </Card>
       </div>
     );
   }
@@ -185,41 +226,40 @@ export default function StockCheck() {
   if (phase === PHASES.SUMMARY) {
     return (
       <div className="max-w-lg mx-auto p-4">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold">Stock Check Complete</h2>
-          <button onClick={handleGoHome} className="text-sm text-[var(--ice-blue)] hover:underline">
-            Go Home
-          </button>
-        </div>
+        <PageHeader
+          title="Stock Check Complete"
+          actions={
+            <Button variant="ghost" size="sm" onClick={handleGoHome}>
+              Go Home
+            </Button>
+          }
+        />
 
         {progress && (
-          <div className="bg-white rounded-xl border p-4 mb-4">
-            <div className="flex justify-between text-sm text-gray-600 mb-2">
-              <span>Scanned</span>
-              <span>{progress.scanned} / {progress.total}</span>
+          <Card className="p-4 mb-4">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-sm font-semibold text-muted">Scanned</span>
+              <Badge tone={progress.scanned >= progress.total ? "ok" : "warn"}>
+                {progress.scanned} / {progress.total}
+              </Badge>
             </div>
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div
-                className="bg-[var(--ice-blue)] h-2 rounded-full transition-all"
-                style={{ width: `${(progress.scanned / progress.total) * 100}%` }}
-              />
-            </div>
-          </div>
+            <ProgressBar />
+          </Card>
         )}
 
         {missingItems.length > 0 && (
           <div className="mb-4">
-            <h3 className="text-sm font-semibold text-gray-700 mb-2 flex items-center justify-between">
-              <span>{missingItems.length} item{missingItems.length !== 1 ? "s" : ""} missing</span>
+            <h3 className="text-sm font-semibold text-ink mb-2 flex items-center justify-between">
+              <Badge tone="danger">{missingItems.length} item{missingItems.length !== 1 ? "s" : ""} missing</Badge>
             </h3>
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-              <p className="text-sm text-red-700 mb-3">
+            <div className="bg-danger-soft border border-danger/30 rounded-2xl p-4">
+              <p className="text-sm text-danger mb-3">
                 These items were in inventory but were not scanned during this stock check.
               </p>
               <div className="max-h-64 overflow-y-auto space-y-2">
                 {missingItems.map((item) => (
                   <div key={item.barcode} className="flex items-center gap-2 text-sm">
-                    <span className="font-mono text-red-900">{item.barcode}</span>
+                    <span className="font-mono text-danger">{item.barcode}</span>
                   </div>
                 ))}
               </div>
@@ -228,7 +268,8 @@ export default function StockCheck() {
         )}
 
         {missingItems.length === 0 && (
-          <div className="bg-green-50 border border-green-200 rounded-xl p-4 text-sm text-green-700">
+          <div className="bg-ok-soft border border-ok/30 rounded-2xl p-4 text-sm font-medium text-ok flex items-center gap-2">
+            <CheckCheck size={16} className="shrink-0" aria-hidden="true" />
             All items scanned! Stock is up to date.
           </div>
         )}
@@ -240,46 +281,39 @@ export default function StockCheck() {
   return (
     <div className="max-w-lg mx-auto p-4">
       {/* Header */}
-      <div className="flex items-center justify-between mb-2">
-        <button onClick={() => { setPhase(PHASES.START); setSessionId(null); }} className="text-sm text-gray-500 hover:text-gray-700">
-          ← Cancel
-        </button>
-        <h2 className="text-lg font-bold">Stock Check</h2>
-        <button
-          onClick={handleEnd}
-          disabled={loading}
-          className="text-sm text-[var(--ice-blue)] hover:underline"
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => { setPhase(PHASES.START); setSessionId(null); }}
         >
+          ← Cancel
+        </Button>
+        <Button variant="outlineDanger" size="sm" onClick={handleEnd} disabled={loading}>
           End Check
-        </button>
+        </Button>
       </div>
+      <PageHeader
+        title="Stock Check"
+        subtitle={progress ? `${progress.scanned} of ${progress.total} items verified` : undefined}
+      />
 
-      {/* Progress bar */}
+      {/* Session progress */}
       {progress && (
-        <div className="bg-white rounded-xl border p-4 mb-4">
-          <div className="flex justify-between text-sm text-gray-600 mb-2">
-            <span>{progress.scanned} scanned</span>
-            <span>{progress.total - progress.scanned} remaining</span>
+        <Card className="p-4 mb-4">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <Badge tone="ok">{progress.scanned} scanned</Badge>
+            <Badge tone="warn">{progress.total - progress.scanned} remaining</Badge>
           </div>
-          <div className="w-full bg-gray-200 rounded-full h-2">
-            <div
-              className="bg-[var(--ice-blue)] h-2 rounded-full transition-all"
-              style={{ width: `${(progress.scanned / progress.total) * 100}%` }}
-            />
-          </div>
-        </div>
+          <ProgressBar />
+        </Card>
       )}
 
       {/* Scan result feedback */}
       {scanResult && (
         <div
-          className={`mb-4 px-4 py-3 rounded-lg border text-sm font-medium ${
-            scanResult.type === "found"
-              ? "bg-green-50 text-green-700 border-green-200"
-              : scanResult.type === "created"
-              ? "bg-blue-50 text-blue-700 border-blue-200"
-              : "bg-red-50 text-red-700 border-red-200"
-          }`}
+          role="status"
+          className={`mb-4 px-4 py-3 rounded-xl border text-sm font-semibold flex items-center gap-2 ${scanResultStyles[scanResult.type] || scanResultStyles.error}`}
         >
           {scanResult.text}
         </div>
@@ -287,13 +321,20 @@ export default function StockCheck() {
 
       {/* Error */}
       {error && (
-        <div className="mb-4 px-4 py-3 rounded-lg bg-red-50 text-red-700 border border-red-200 text-sm">
+        <div
+          role="alert"
+          className="mb-4 px-4 py-3 rounded-xl bg-danger-soft border border-danger/30 text-sm font-medium text-danger"
+        >
           {error}
         </div>
       )}
 
       {/* Scanner input */}
-      <div className="flex gap-2 mb-3">
+      <div
+        role="group"
+        aria-label="Scan input method"
+        className="flex gap-2 mb-3 p-1 rounded-2xl bg-surface-2"
+      >
         <TabButton
           active={inputTab === "usb"}
           onClick={() => setInputTab("usb")}
@@ -322,43 +363,57 @@ export default function StockCheck() {
       {/* Missing items panel */}
       {progress && progress.total - progress.scanned > 0 && (
         <div className="mt-6">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            Missing ({missingItems.length})
-          </h3>
-          <div className="bg-white rounded-xl border overflow-hidden max-h-80 overflow-y-auto">
-            {missingItems.slice(0, 20).map((item) => (
-              <label
-                key={item.barcode}
-                className={`flex items-center gap-3 px-4 py-3 border-b last:border-b-0 hover:bg-gray-50 cursor-pointer ${
-                  selectedMissing.has(item.barcode) ? "bg-blue-50" : ""
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedMissing.has(item.barcode)}
-                  onChange={() => toggleMissingSelection(item.barcode)}
-                  className="w-4 h-4 text-[var(--ice-blue)] rounded border-gray-300"
-                />
-                <span className="text-sm font-mono text-gray-800">{item.barcode}</span>
-              </label>
-            ))}
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
+              <PackageSearch size={16} className="text-muted" aria-hidden="true" />
+              Missing ({missingItems.length})
+            </h3>
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={selectAllMissing}>
+                Select All
+              </Button>
+              <Button variant="ghost" size="sm" onClick={deselectAllMissing}>
+                Deselect
+              </Button>
+            </div>
           </div>
+          <Card className="overflow-hidden">
+            <div className="max-h-80 overflow-y-auto divide-y divide-line">
+              {missingItems.slice(0, 20).map((item) => (
+                <label
+                  key={item.barcode}
+                  className={`flex items-center gap-3 px-4 py-3 hover:bg-surface-2 cursor-pointer transition-colors ${
+                    selectedMissing.has(item.barcode) ? "bg-brand-soft" : ""
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedMissing.has(item.barcode)}
+                    onChange={() => toggleMissingSelection(item.barcode)}
+                    className="w-4 h-4 rounded border-line accent-[var(--c-brand)]
+                      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
+                  />
+                  <span className="text-sm font-mono text-ink">{item.barcode}</span>
+                </label>
+              ))}
+            </div>
+          </Card>
 
           {missingItems.length > 20 && (
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-muted mt-1">
               Showing first 20 of {missingItems.length}
             </p>
           )}
 
           {selectedMissing.size > 0 && (
             <div className="flex gap-2 mt-3">
-              <button
+              <Button
+                variant="danger"
                 onClick={handleRemoveSelected}
                 disabled={loading}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium disabled:opacity-50"
               >
                 Remove Selected ({selectedMissing.size})
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -372,72 +427,57 @@ export default function StockCheck() {
       >
         <form onSubmit={(e) => { e.preventDefault(); handleAddSubmit(); }} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Barcode</label>
+            <label className="block text-xs font-semibold text-muted mb-1.5">Barcode</label>
             <input
               type="text"
               value={pendingBarcode || ""}
               readOnly
-              className="w-full p-2 border rounded-lg bg-gray-100 text-gray-500"
+              className="w-full rounded-xl border border-line bg-surface-2 px-3 h-10 text-sm font-mono text-muted"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Name *</label>
+            <label className="block text-xs font-semibold text-muted mb-1.5">Name *</label>
             <input
               type="text"
               value={addForm.name}
               onChange={(e) => setAddForm({ ...addForm, name: e.target.value })}
               placeholder="Product name"
-              className="w-full p-2 border rounded-lg"
+              className={inputCls}
               autoFocus
               required
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Brand</label>
+            <label className="block text-xs font-semibold text-muted mb-1.5">Brand</label>
             <input
               type="text"
               value={addForm.brand}
               onChange={(e) => setAddForm({ ...addForm, brand: e.target.value })}
               placeholder="Optional brand"
-              className="w-full p-2 border rounded-lg"
+              className={inputCls}
             />
           </div>
           {addError && (
-            <p className="text-sm text-red-600">{addError}</p>
+            <p className="text-sm text-danger">{addError}</p>
           )}
           <div className="flex gap-2">
-            <button
+            <Button
               type="submit"
               disabled={loading}
-              className="flex-1 px-4 py-2 bg-[var(--ice-blue)] text-white rounded-lg font-medium disabled:opacity-50"
+              className="flex-1"
             >
               Add Item
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="secondary"
               onClick={() => setShowAddModal(false)}
-              className="px-4 py-2 border rounded-lg font-medium"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
     </div>
-  );
-}
-
-function TabButton({ active, onClick, label }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex-1 py-2.5 rounded-lg text-sm font-medium transition-colors active:scale-[0.98] ${
-        active
-          ? "bg-[var(--ice-blue)] text-white"
-          : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-      }`}
-    >
-      {label}
-    </button>
   );
 }

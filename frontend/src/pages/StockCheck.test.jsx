@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import StockCheck from "../pages/StockCheck";
 
@@ -42,42 +42,23 @@ describe("StockCheck", () => {
 
   it("starts session on button click and shows scanning view", async () => {
     mockStart.mockResolvedValue({ session_id: "sess-123", total_items: 5 });
-    mockProgress.mockResolvedValue({
-      total_inventory: 5,
-      scanned: 0,
-      missing: [
-        { barcode: "AAA" },
-        { barcode: "BBB" },
-        { barcode: "CCC" },
-        { barcode: "DDD" },
-        { barcode: "EEE" },
-      ],
-    });
 
     render(<StockCheck />);
-    userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
 
-    await waitFor(() =>
-      expect(mockStart).toHaveBeenCalledTimes(1)
-    );
-    await waitFor(() =>
-      expect(mockProgress).toHaveBeenCalledWith("sess-123")
-    );
+    await waitFor(() => expect(mockStart).toHaveBeenCalledTimes(1));
+    // Initial progress comes from the start response (progress only refreshes on scan)
+    expect(await screen.findByText(/5 remaining/i)).toBeInTheDocument();
   });
 
-  it("shows progress bar with scanned count", async () => {
+  it("shows progress summary after starting a session", async () => {
     mockStart.mockResolvedValue({ session_id: "sess-456", total_items: 3 });
-    mockProgress.mockResolvedValue({
-      total_inventory: 3,
-      scanned: 2,
-      missing: [{ barcode: "CCC" }],
-    });
 
     render(<StockCheck />);
-    userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
 
-    await waitFor(() => screen.getByText(/2 scanned/));
-    await waitFor(() => screen.getByText(/1 remaining/));
+    await waitFor(() => screen.getByText(/3 remaining/i));
+    expect(screen.getByText(/0 scanned/i)).toBeInTheDocument();
   });
 
   it("shows scanning feedback after scan", async () => {
@@ -89,9 +70,9 @@ describe("StockCheck", () => {
     });
 
     render(<StockCheck />);
-    userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
 
-    await waitFor(() => mockScan.mockResolvedValue({}));
+    expect(screen.getByText(/remaining/i)).toBeInTheDocument();
   });
 
   it("shows summary after ending check", async () => {
@@ -110,10 +91,10 @@ describe("StockCheck", () => {
     });
 
     render(<StockCheck />);
-    userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
 
     await waitFor(() => screen.getByText(/End Check/));
-    userEvent.click(screen.getByText(/End Check/));
+    await userEvent.click(screen.getByText(/End Check/));
 
     await waitFor(() => expect(mockEnd).toHaveBeenCalledWith("sess-end"));
   });
@@ -127,13 +108,24 @@ describe("StockCheck", () => {
     });
 
     render(<StockCheck />);
-    userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await userEvent.click(screen.getByRole("button", { name: /Start Stock Check/i }));
+    await waitFor(() => expect(mockStart).toHaveBeenCalled());
 
-    // Find checkboxes and check one
-    const checkboxes = screen.getAllByRole("checkbox");
-    expect(checkboxes.length).toBeGreaterThan(0);
-    if (checkboxes.length > 0) {
-      userEvent.click(checkboxes[0]);
+    // Simulate a USB HID scan: characters + Enter into the hidden scan input
+    const input = document.querySelector("input");
+    for (const ch of "456") {
+      fireEvent.keyDown(input, { key: ch });
     }
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(mockProgress).toHaveBeenCalledWith("sess-remove"));
+
+    const checkboxes = await screen.findAllByRole("checkbox");
+    await userEvent.click(checkboxes[0]);
+    await userEvent.click(screen.getByRole("button", { name: /Remove Selected/i }));
+
+    await waitFor(() =>
+      expect(mockRemoveMissing).toHaveBeenCalledWith("sess-remove", ["AAA"])
+    );
   });
 });
