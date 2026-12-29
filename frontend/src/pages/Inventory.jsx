@@ -14,28 +14,27 @@ import {
 import { Pencil, ChevronDown, ChevronUp } from "lucide-react";
 import Modal from "../components/Modal";
 import TabButton from "../components/TabButton";
+import PageHeader from "../components/ui/PageHeader";
+import Card from "../components/ui/Card";
+import Badge from "../components/ui/Badge";
+import Button from "../components/ui/Button";
+import EmptyState from "../components/ui/EmptyState";
+import { CardListSkeleton } from "../components/ui/Skeleton";
+import { daysAgo, ageBadge } from "../lib/format";
 
 const PRESET_CATEGORIES = [
   "Meat", "Poultry", "Fish", "Vegetables", "Fruit",
   "Ready Meals", "Soups", "Bread", "Desserts", "Other",
 ];
 
-function daysAgo(dateStr) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const days = Math.floor(diff / 86400000);
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days}d ago`;
-  if (days < 30) return `${Math.floor(days / 7)}w ago`;
-  return `${Math.floor(days / 30)}mo ago`;
-}
+const inputCls =
+  "w-full rounded-xl border border-line bg-surface px-3 h-10 text-sm text-ink " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
 
-function ageBadge(dateStr) {
-  const days = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000);
-  if (days < 30) return { label: "Fresh", cls: "bg-green-100 text-green-700" };
-  if (days < 90) return { label: "Aging", cls: "bg-amber-100 text-amber-700" };
-  return { label: "Old", cls: "bg-red-100 text-red-700" };
-}
+const warnBtnCls =
+  "inline-flex items-center justify-center h-10 px-4 rounded-xl text-sm font-semibold " +
+  "bg-warn-soft text-warn hover:opacity-90 active:scale-[0.98] disabled:opacity-50 " +
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]";
 
 export default function Inventory() {
   const [groups, setGroups] = useState([]);
@@ -53,6 +52,7 @@ export default function Inventory() {
   const [editingItem, setEditingItem] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [showItems, setShowItems] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const startEdit = (item) => {
     setEditingItem(item.id);
@@ -106,10 +106,12 @@ export default function Inventory() {
     const filters = {};
     if (catFilter) filters.category = catFilter;
     if (freezerFilter) filters.freezer_id = freezerFilter;
-    getGroupedItems(filters).then(setGroups).catch(() => {});
-    getHistory().then(setHistory).catch(() => {});
-    getCategories().then(setCategories).catch(() => {});
-    getFreezers().then(setFreezers).catch(() => {});
+    Promise.allSettled([
+      getGroupedItems(filters).then(setGroups).catch(() => {}),
+      getHistory().then(setHistory).catch(() => {}),
+      getCategories().then(setCategories).catch(() => {}),
+      getFreezers().then(setFreezers).catch(() => {}),
+    ]).finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -177,7 +179,7 @@ export default function Inventory() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      <h2 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">Inventory</h2>
+      <PageHeader title="Inventory" />
 
       <div className="flex gap-2 mb-3 sm:mb-4">
         <TabButton
@@ -195,16 +197,17 @@ export default function Inventory() {
       <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-3 sm:mb-4">
         <input
           type="text"
-          placeholder="Search by name or brand..."
+          placeholder="Search items..."
+          aria-label="Search items by name or brand"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 border border-gray-300 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+          className={`flex-1 ${inputCls}`}
         />
         {tab === "active" && categories.length > 0 && (
           <select
             value={catFilter}
             onChange={(e) => setCatFilter(e.target.value)}
-            className="border border-[var(--border)] rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-[var(--surface)]"
+            className="rounded-xl border border-line bg-surface px-3 h-10 text-base sm:text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
           >
             <option value="">All Categories</option>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -214,7 +217,7 @@ export default function Inventory() {
           <select
             value={freezerFilter}
             onChange={(e) => setFreezerFilter(e.target.value)}
-            className="border border-[var(--border)] rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-[var(--surface)]"
+            className="rounded-xl border border-line bg-surface px-3 h-10 text-base sm:text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
           >
             <option value="">All Freezers</option>
             {freezers.map((f) => <option key={f.id} value={f.id}>{f.name} ({f.item_count})</option>)}
@@ -222,71 +225,73 @@ export default function Inventory() {
         )}
       </div>
 
-      {tab === "active" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+      {loading && <CardListSkeleton count={6} />}
+
+      {!loading && tab === "active" && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filteredGroups.map((group) => {
             const badge = ageBadge(group.oldest_date);
             return (
-              <button
+              <Card
+                as="button"
                 key={group.name}
                 onClick={() => { setSelected(group); setActionMsg(null); }}
-                className="w-full text-left bg-white rounded-xl border border-gray-200 p-3.5 sm:p-4 hover:shadow-md active:scale-[0.99] transition-all"
+                className="w-full text-left p-3.5 sm:p-4 hover:shadow-md hover:border-brand/40 active:scale-[0.99] transition-[box-shadow,border-color,transform] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="font-semibold text-gray-900 truncate text-[15px] sm:text-base">
+                    <h3 className="font-semibold text-ink truncate text-[15px] sm:text-base">
                       {group.name}
                     </h3>
                     {group.brand && (
-                      <p className="text-xs text-gray-400 truncate">{group.brand}</p>
+                      <p className="text-xs text-muted truncate">{group.brand}</p>
                     )}
-                    <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    <p className="text-xs sm:text-sm text-muted mt-0.5">
                       {group.freezer_name && (
-                        <span className="text-[var(--ice-blue)] mr-1">{group.freezer_name}</span>
+                        <span className="text-brand mr-1">{group.freezer_name}</span>
                       )}
                       Oldest: {daysAgo(group.oldest_date)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <span className="bg-[var(--ice-blue)]/10 text-[var(--ice-blue)] text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded-full">
-                      {group.count}
-                    </span>
-                    <span className={`text-[11px] sm:text-xs font-medium px-1.5 sm:px-2 py-0.5 rounded-full ${badge.cls}`}>
-                      {badge.label}
-                    </span>
+                    <Badge tone="brand">{group.count}</Badge>
+                    <Badge tone={badge.tone}>{badge.label}</Badge>
                   </div>
                 </div>
-              </button>
+              </Card>
             );
           })}
         </div>
       )}
 
-      {tab === "history" && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+      {!loading && tab === "history" && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
           {filteredHistory.map((item) => (
-            <button
+            <Card
+              as="button"
               key={item.id}
               onClick={() => { setSelectedHistory(item); setActionMsg(null); }}
-              className="w-full text-left bg-white rounded-xl border border-gray-200 p-3.5 sm:p-4 opacity-70 hover:opacity-100 hover:shadow-md active:scale-[0.99] transition-all"
+              className="w-full text-left p-3.5 sm:p-4 opacity-70 hover:opacity-100 hover:shadow-md hover:border-brand/40 active:scale-[0.99] transition-[box-shadow,border-color,transform,opacity] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
             >
-              <h3 className="font-semibold text-gray-700 truncate text-[15px] sm:text-base">
+              <h3 className="font-semibold text-muted truncate text-[15px] sm:text-base">
                 {item.name}
               </h3>
-              {item.brand && <p className="text-xs text-gray-400">{item.brand}</p>}
-              <p className="text-xs text-gray-500 mt-0.5">
+              {item.brand && <p className="text-xs text-muted">{item.brand}</p>}
+              <p className="text-xs text-muted mt-0.5">
                 Removed {daysAgo(item.removed_at)}
               </p>
-            </button>
+            </Card>
           ))}
         </div>
       )}
 
-      {((tab === "active" && filteredGroups.length === 0) ||
+      {!loading && ((tab === "active" && filteredGroups.length === 0) ||
         (tab === "history" && filteredHistory.length === 0)) && (
-        <p className="text-gray-400 text-center py-12 text-sm">
-          {search ? "No matching items." : "No items to display."}
-        </p>
+        <Card>
+          <EmptyState
+            title={search ? "No matching items." : "No items to display."}
+          />
+        </Card>
       )}
 
       {/* Group Detail Panel */}
@@ -298,31 +303,32 @@ export default function Inventory() {
         {selected && (
           <div>
             {selected.brand && (
-              <p className="text-sm text-[var(--text-secondary)] -mt-2 mb-4">{selected.brand}</p>
+              <p className="text-sm text-muted -mt-2 mb-4">{selected.brand}</p>
             )}
 
             <div className="grid grid-cols-2 gap-3 mb-5">
-              <div className="bg-gray-50 rounded-lg p-3 text-center">
-                <p className="text-2xl font-bold text-[var(--ice-blue)]">{selected.count}</p>
-                <p className="text-xs text-gray-500">Containers</p>
+              <div className="bg-surface-2 rounded-xl p-3 text-center">
+                <p className="text-2xl font-bold text-brand">{selected.count}</p>
+                <p className="text-xs text-muted">Containers</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3 text-center">
-                <p className="text-2xl font-bold text-gray-700">{selected.total_servings}</p>
-                <p className="text-xs text-gray-500">Total Servings</p>
+              <div className="bg-surface-2 rounded-xl p-3 text-center">
+                <p className="text-2xl font-bold text-ink">{selected.total_servings}</p>
+                <p className="text-xs text-muted">Total Servings</p>
               </div>
             </div>
 
-            <p className="text-xs text-gray-500 mb-4">
-              {selected.freezer_name && <><span className="text-[var(--ice-blue)]">{selected.freezer_name}</span> &middot; </>}
+            <p className="text-xs text-muted mb-4">
+              {selected.freezer_name && <><span className="text-brand">{selected.freezer_name}</span> &middot; </>}
               Oldest frozen: {selected.oldest_date} &middot; Newest: {selected.newest_date}
             </p>
 
             {actionMsg && (
               <div
-                className={`mb-4 px-3 py-2.5 rounded-lg text-sm font-medium ${
+                role="status"
+                className={`mb-4 px-3.5 py-2.5 rounded-xl text-sm font-medium ${
                   actionMsg.type === "ok"
-                    ? "bg-green-50 text-green-700"
-                    : "bg-red-50 text-red-700"
+                    ? "bg-ok-soft text-ok"
+                    : "bg-danger-soft text-danger"
                 }`}
               >
                 {actionMsg.text}
@@ -330,81 +336,82 @@ export default function Inventory() {
             )}
 
             <div className="flex flex-col gap-2 mb-4">
-              <button
+              <Button
                 onClick={() => handleRemoveOldest(selected)}
                 disabled={acting}
-                className="w-full py-3 sm:py-2.5 bg-[var(--ice-blue)] text-white rounded-lg font-medium hover:bg-[#4a9bd9] active:scale-[0.98] disabled:opacity-50"
+                className="w-full h-12 sm:h-10"
               >
                 Remove Container (oldest first)
-              </button>
+              </Button>
               {selected.total_servings > 1 && (
                 <button
                   onClick={() => handleDecrement(selected)}
                   disabled={acting}
-                  className="w-full py-3 sm:py-2.5 bg-amber-50 text-amber-700 rounded-lg font-medium hover:bg-amber-100 active:scale-[0.98] disabled:opacity-50"
+                  className={`${warnBtnCls} w-full h-12 sm:h-10`}
                 >
                   Use 1 Serving
                 </button>
               )}
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => handleReprint(selected)}
                 disabled={acting}
-                className="w-full py-3 sm:py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 active:scale-[0.98] disabled:opacity-50"
+                className="w-full h-12 sm:h-10"
               >
                 Reprint Label
-              </button>
+              </Button>
             </div>
 
             {/* Individual items in this group */}
             <button
               onClick={() => { setShowItems(!showItems); cancelEdit(); }}
-              className="w-full flex items-center justify-between py-2.5 px-1 text-sm font-medium text-gray-600 hover:text-gray-900"
+              className="w-full flex items-center justify-between py-2.5 px-1 text-sm font-medium text-muted hover:text-ink rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
             >
               <span>{selected.items?.length || 0} individual item{selected.items?.length !== 1 ? "s" : ""}</span>
               {showItems ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
 
             {showItems && selected.items && (
-              <div className="border-t border-gray-100 pt-2 space-y-2">
+              <div className="border-t border-line pt-2 space-y-2">
                 {selected.items.map((item) => (
-                  <div key={item.id} className="bg-gray-50 rounded-lg p-3">
+                  <div key={item.id} className="bg-surface-2 rounded-xl p-3">
                     {editingItem === item.id ? (
                       <div className="space-y-3">
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-1">Name</label>
+                          <label className="block text-xs font-semibold text-muted mb-1">Name</label>
                           <input
                             type="text"
                             value={editForm.name}
                             onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                            className={inputCls}
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-1">Brand</label>
+                          <label className="block text-xs font-semibold text-muted mb-1">Brand</label>
                           <input
                             type="text"
                             value={editForm.brand}
                             onChange={(e) => setEditForm({ ...editForm, brand: e.target.value })}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                            className={inputCls}
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-1">Barcode</label>
+                          <label className="block text-xs font-semibold text-muted mb-1">Barcode</label>
                           <input
                             type="text"
                             value={editForm.barcode}
                             onChange={(e) => setEditForm({ ...editForm, barcode: e.target.value })}
                             placeholder="Retail barcode"
                             inputMode="numeric"
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                            className={inputCls}
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-1">Category</label>
+                          <label className="block text-xs font-semibold text-muted mb-1">Category</label>
                           <select
                             value={editForm.category}
                             onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                            className={inputCls}
                           >
                             <option value="">None</option>
                             {[...new Set([...PRESET_CATEGORIES, ...categories])].map((c) => (
@@ -414,64 +421,57 @@ export default function Inventory() {
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">Quantity</label>
+                            <label className="block text-xs font-semibold text-muted mb-1">Quantity</label>
                             <input
                               type="number"
                               min="1"
                               value={editForm.quantity}
                               onChange={(e) => setEditForm({ ...editForm, quantity: parseInt(e.target.value, 10) || 1 })}
-                              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                              className={inputCls}
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-medium text-gray-500 mb-1">Frozen date</label>
+                            <label className="block text-xs font-semibold text-muted mb-1">Frozen date</label>
                             <input
                               type="date"
                               value={editForm.frozen_date}
                               onChange={(e) => setEditForm({ ...editForm, frozen_date: e.target.value })}
-                              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                              className={inputCls}
                             />
                           </div>
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-1">Notes</label>
+                          <label className="block text-xs font-semibold text-muted mb-1">Notes</label>
                           <input
                             type="text"
                             value={editForm.notes}
                             onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
                             placeholder="Optional notes..."
-                            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[var(--ice-blue)] focus:border-transparent outline-none"
+                            className={inputCls}
                           />
                         </div>
                         <div className="flex gap-2">
-                          <button
-                            onClick={saveEdit}
-                            disabled={acting}
-                            className="flex-1 py-2 bg-[var(--ice-blue)] text-white rounded-lg text-sm font-medium hover:bg-[#4a9bd9] active:scale-[0.98] disabled:opacity-50"
-                          >
+                          <Button onClick={saveEdit} disabled={acting} className="flex-1">
                             Save
-                          </button>
-                          <button
-                            onClick={cancelEdit}
-                            className="flex-1 py-2 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 active:scale-[0.98]"
-                          >
+                          </Button>
+                          <Button variant="secondary" onClick={cancelEdit} className="flex-1">
                             Cancel
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-gray-900 truncate">{item.name}</p>
-                          <p className="text-xs text-gray-500">
+                          <p className="text-sm font-medium text-ink truncate">{item.name}</p>
+                          <p className="text-xs text-muted">
                             {item.frozen_date} &middot; x{item.quantity}
                             {item.category && <> &middot; {item.category}</>}
-                            {item.barcode && <> &middot; <span className="text-gray-400">{item.barcode}</span></>}
+                            {item.barcode && <> &middot; <span className="text-muted/80">{item.barcode}</span></>}
                           </p>
                         </div>
                         <button
                           onClick={() => startEdit(item)}
-                          className="p-1.5 rounded-lg hover:bg-gray-200 text-gray-400 hover:text-gray-700 shrink-0"
+                          className="p-1.5 rounded-lg text-muted hover:bg-surface hover:text-ink shrink-0 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-ring)]"
                           title="Edit item"
                         >
                           <Pencil size={15} />
@@ -494,21 +494,21 @@ export default function Inventory() {
         {selectedHistory && (
           <div>
             {selectedHistory.brand && (
-              <p className="text-sm text-[var(--text-secondary)] -mt-2 mb-4">{selectedHistory.brand}</p>
+              <p className="text-sm text-muted -mt-2 mb-4">{selectedHistory.brand}</p>
             )}
-            <div className="space-y-2 text-sm text-[var(--text-secondary)] mb-5">
+            <div className="space-y-2 text-sm text-muted mb-5">
               <p>Was frozen: {selectedHistory.frozen_date}</p>
               <p>Quantity: {selectedHistory.quantity} serving(s)</p>
               {selectedHistory.category && <p>Category: {selectedHistory.category}</p>}
               {selectedHistory.notes && <p>Notes: {selectedHistory.notes}</p>}
             </div>
             {actionMsg && (
-              <div className={`mb-4 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                actionMsg.type === "ok" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"
+              <div role="status" className={`mb-4 px-3.5 py-2.5 rounded-xl text-sm font-medium ${
+                actionMsg.type === "ok" ? "bg-ok-soft text-ok" : "bg-danger-soft text-danger"
               }`}>{actionMsg.text}</div>
             )}
             <div className="flex flex-col sm:flex-row gap-2">
-              <button
+              <Button
                 onClick={async () => {
                   setActing(true);
                   try {
@@ -520,11 +520,12 @@ export default function Inventory() {
                   setActing(false);
                 }}
                 disabled={acting}
-                className="flex-1 py-3 sm:py-2.5 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 active:scale-[0.98] disabled:opacity-50"
+                className="flex-1 h-12 sm:h-10"
               >
                 Re-add to Freezer
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outlineDanger"
                 onClick={async () => {
                   setActing(true);
                   try {
@@ -537,10 +538,10 @@ export default function Inventory() {
                   setActing(false);
                 }}
                 disabled={acting}
-                className="py-3 sm:py-2.5 px-4 bg-red-50 text-red-600 rounded-lg font-medium hover:bg-red-100 active:scale-[0.98] disabled:opacity-50"
+                className="h-12 sm:h-10 px-4"
               >
                 Delete
-              </button>
+              </Button>
             </div>
           </div>
         )}
